@@ -17,11 +17,6 @@ export const routes: Routes = [
       import('./features/auth/register/register.component').then(m => m.RegisterComponent)
   },
   {
-    path: 'leaderboard',
-    loadComponent: () =>
-      import('./features/leaderboard/leaderboard.component').then(m => m.LeaderboardComponent)
-  },
-  {
     path: 'trainings',
     canActivate: [authGuard],
     loadChildren: () =>

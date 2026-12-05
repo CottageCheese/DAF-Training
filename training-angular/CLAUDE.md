@@ -33,8 +33,7 @@ src/app/
 │   │   └── auth.interceptor.ts       # Injects Bearer token; proactive + reactive refresh
 │   └── models/
 │       ├── auth.models.ts            # AuthResponse, LoginRequest, RegisterRequest, AuthUser, JwtPayload
-│       ├── training.models.ts            # TrainingListViewModel, TakeTrainingViewModel, TrainingResultViewModel, etc.
-│       └── leaderboard.models.ts     # TopTrainingViewModel, TopUserViewModel
+│       └── training.models.ts            # TrainingListViewModel, TakeTrainingViewModel, TrainingResultViewModel, etc.
 ├── features/
 │   ├── auth/
 │   │   ├── login/login.component.ts
@@ -45,12 +44,9 @@ src/app/
 │   │   ├── training-result/training-result.component.ts
 │   │   ├── training.service.ts
 │   │   └── training.routes.ts            # Sub-routes for the training feature
-│   ├── history/
-│   │   ├── history.component.ts
-│   │   └── history.service.ts
-│   └── leaderboard/
-│       ├── leaderboard.component.ts
-│       └── leaderboard.service.ts
+│   └── history/
+│       ├── history.component.ts
+│       └── history.service.ts
 └── shared/
     └── components/
         ├── navbar/navbar.component.ts
@@ -166,7 +162,6 @@ Defined in `app.routes.ts` and `features/training/training.routes.ts`.
 ''                                    → redirect → /trainings
 /login                                → LoginComponent          [alreadyLoggedInGuard]
 /register                             → RegisterComponent       [alreadyLoggedInGuard]
-/leaderboard                          → LeaderboardComponent
 /trainings                              → (training sub-routes)       [authGuard]
   /trainings                            → TrainingListComponent
   /trainings/:trainingId/take               → TakeTrainingComponent
@@ -246,7 +241,7 @@ The dev server proxies nothing — the Angular app calls the API directly. CORS 
 
 ## How to Add a New Feature
 
-Follow the pattern used by `history` and `leaderboard`:
+Follow the pattern used by `history`:
 
 ### 1. Add model(s) to `core/models/`
 ```typescript
@@ -313,6 +308,6 @@ export class MyFeatureComponent {
 - **Sparse test coverage** — 9 spec files for ~20 components/services; most feature components have no tests
 - **No E2E tests** — no Cypress or Playwright setup
 - **Route params via snapshot** — `TakeTrainingComponent` and `TrainingResultComponent` read `ActivatedRoute.snapshot.params` rather than using `withComponentInputBinding()`; means no live param updates
-- **No pagination** — history and leaderboard endpoints return all records; could become a problem at scale
+- **No pagination** — history endpoint returns all records; could become a problem at scale
 - **No retry on training start failure** — `TrainingListComponent` sets `startingId` to `null` on error but does not offer a retry path
 - **Bootstrap JS not loaded** — collapse/dropdown/modal behaviour requires `bootstrap.bundle.js`; only CSS is imported. Navbar collapse is handled manually with a custom `menuOpen` signal

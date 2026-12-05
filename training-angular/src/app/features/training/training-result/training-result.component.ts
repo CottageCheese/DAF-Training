@@ -156,7 +156,6 @@ import { LoadingSpinnerComponent } from "../../../shared/components/loading-spin
 
           <div class="cta-row">
             <a routerLink="/trainings" class="btn-neon">Take another</a>
-            <a routerLink="/leaderboard" class="btn-ghost">Leaderboard</a>
             <a routerLink="/history" class="btn-ghost">My history</a>
           </div>
         </section>

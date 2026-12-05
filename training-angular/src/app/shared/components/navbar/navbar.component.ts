@@ -19,7 +19,6 @@ import { AuthService } from '../../../core/auth/auth.service';
           <a routerLink="/trainings" routerLinkActive="active">Trainings</a>
           <a routerLink="/history" routerLinkActive="active">History</a>
         }
-        <a routerLink="/leaderboard" routerLinkActive="active">Leaderboard</a>
       </nav>
 
       <div class="topbar-actions">
