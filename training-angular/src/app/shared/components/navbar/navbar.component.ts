@@ -9,9 +9,9 @@ import { AuthService } from '../../../core/auth/auth.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <header class="topbar" role="banner">
-      <a class="brand" routerLink="/" aria-label="TriviaRush home">
+      <a class="brand" routerLink="/" aria-label="DAF Training home">
         <span class="brand-mark" aria-hidden="true"></span>
-        TriviaRush
+        DAF Training
       </a>
 
       <nav class="topbar-nav" aria-label="Primary">

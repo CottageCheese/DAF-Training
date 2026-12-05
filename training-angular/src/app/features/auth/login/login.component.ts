@@ -120,7 +120,7 @@ import { LoginRequest } from '../../../core/models/auth.models';
     <div class="auth-shell">
       <div class="auth-card">
         <span class="auth-eyebrow">Welcome back</span>
-        <h1>Sign in to TriviaRush</h1>
+        <h1>Sign in to DAF Training</h1>
 
         @if (error()) {
           <div class="alert-err" role="alert">{{ error() }}</div>
