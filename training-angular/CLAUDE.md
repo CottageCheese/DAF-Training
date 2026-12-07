@@ -127,10 +127,15 @@ export function api(path: string): string {
 ```
 
 `apiBase` is a module-level string seeded from `environment.apiBase`
-(`https://localhost:7001` in dev). On bootstrap, `provideAppInitializer`
-calls `loadRuntimeConfig()` which fetches `/assets/config.json` and
-overwrites `apiBase` if present. Deploy-time config lives in
-`public/assets/config.json`; swap the file per environment.
+(`https://localhost:7001` in dev; `environment.ci.ts` swaps to
+`http://localhost:7000` under the `ci` build configuration). On
+bootstrap, `provideAppInitializer` calls `loadRuntimeConfig()`
+which fetches `/assets/config.json` and overwrites `apiBase` if
+the response is a 200 with an `apiBase` field. No file is committed
+in the repo — dev and CI rely on the compiled-in env defaults;
+production deployments write `public/assets/config.json` before
+serving. CI does the same via the "Write Angular runtime config"
+workflow step.
 
 ### Endpoints
 

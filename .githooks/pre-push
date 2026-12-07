@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Lightweight pre-push: reproduces the CI Angular build + unit tests.
+# Enable once per clone with:  git config core.hooksPath .githooks
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root/training-angular"
+
+echo "==> Angular build (--configuration ci)"
+npm run build -- --configuration ci
+
+echo "==> Angular unit tests (headless)"
+npm test -- --watch=false --browsers=ChromeHeadless

@@ -98,6 +98,16 @@ dotnet ef migrations add <Name> --project TrainingProject.Domain --startup-proje
 dotnet ef database update --project TrainingProject.Domain --startup-project TrainingProject.Api
 ```
 
+## Pre-push hook (opt-in)
+
+`.githooks/pre-push` runs the Angular CI build + unit tests locally so
+CI-only regressions (e.g. `--configuration ci` env wiring) surface
+before push. Enable once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## Ports
 
 | Project | HTTPS | HTTP |
