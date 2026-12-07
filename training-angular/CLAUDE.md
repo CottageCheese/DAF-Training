@@ -122,11 +122,15 @@ canSubmit = computed(() => this.selections().size === this.training()?.totalQues
 
 ```typescript
 export function api(path: string): string {
-  return `${environment.apiBase}${path}`;
+  return `${apiBase}${path}`;
 }
 ```
 
-`environment.apiBase` defaults to `https://localhost:7001` in development.
+`apiBase` is a module-level string seeded from `environment.apiBase`
+(`https://localhost:7001` in dev). On bootstrap, `provideAppInitializer`
+calls `loadRuntimeConfig()` which fetches `/assets/config.json` and
+overwrites `apiBase` if present. Deploy-time config lives in
+`public/assets/config.json`; swap the file per environment.
 
 ### Endpoints
 
@@ -303,7 +307,7 @@ export class MyFeatureComponent {
 
 ## Known Issues / Technical Debt
 
-- **Production API URL placeholder** — `environment.prod.ts` has `https://your-api.example.com`; must be set before any production build
+- **Production API URL** — set at deploy time by overwriting `public/assets/config.json`; fallback is `environment.apiBase` (dev URL) if fetch fails
 - **Dual API surface on services** — each service exposes both `_items$` (BehaviorSubject) and `items` (signal); only signals should be read in components
 - **Sparse test coverage** — 9 spec files for ~20 components/services; most feature components have no tests
 - **No E2E tests** — no Cypress or Playwright setup
