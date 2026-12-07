@@ -132,6 +132,11 @@ jobs:
           tail -n 200 admin.log || true
           exit 1
 
+      - name: Write Angular runtime config for CI
+        run: |
+          mkdir -p training-angular/public/assets
+          echo '{ "apiBase": "http://localhost:7000" }' > training-angular/public/assets/config.json
+
       - name: Build Angular (CI config)
         run: npm ci && npm run build -- --configuration ci
         working-directory: training-angular
