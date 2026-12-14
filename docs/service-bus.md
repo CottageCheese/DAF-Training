@@ -2,7 +2,7 @@
 
 ## Overview
 
-When a training-taker submits an attempt the API publishes a `TrainingAttemptCompletedEvent` to an Azure Service Bus topic. Two independent subscribers process the event asynchronously — the HTTP response is returned to the user before either subscriber runs.
+When a training-taker submits an attempt the API publishes a `TrainingAttemptCompletedEvent` to an Azure Service Bus topic. A background subscriber processes the event asynchronously — the HTTP response is returned to the user before the subscriber runs.
 
 **Event flow:**
 
@@ -13,23 +13,11 @@ POST /api/trainings/attempts/{id}/submit
     → HTTP 200 returned to caller
 
     [background — decoupled from HTTP request]
-    ├── leaderboard-invalidation subscription
-    │       removes leaderboard cache keys so next read is fresh
     └── training-result-notification subscription
-            logs result (stub — replace with email/SignalR/push)
+            writes TrainingAuditLog row + logs result stub
 ```
 
-**Effect on caching** (extends `docs/redis-caching.md`):
-
-| Cache key | TTL | Invalidated by |
-|-----------|-----|----------------|
-| `trainings:active` | 5 min | Admin create/update/delete/publish |
-| `leaderboard:top-trainings:{count}` | 12 min | **Service Bus** — on every training submission |
-| `leaderboard:top-users:{count}` | 12 min | **Service Bus** — on every training submission |
-
-Without Service Bus the leaderboard keys expired only after 12 minutes. With it, rankings update immediately after each submission.
-
-**When Service Bus is disabled** (empty `ConnectionStrings:ServiceBus`): a no-op `NullTrainingEventPublisher` is registered. The app runs normally; leaderboard falls back to TTL-only invalidation. No SDK is loaded, no background threads start.
+**When Service Bus is disabled** (empty `ConnectionStrings:ServiceBus`): a no-op `NullTrainingEventPublisher` is registered. The app runs normally without the audit log side-effect. No SDK is loaded, no background threads start.
 
 ---
 
@@ -57,7 +45,6 @@ This starts:
 
 Pre-created on first run:
 - Topic: `training-events`
-- Subscription: `leaderboard-invalidation`
 - Subscription: `training-result-notification`
 
 Stop with `docker compose -f docker-compose.servicebus.yml down`.
@@ -80,14 +67,7 @@ dotnet user-secrets set "ConnectionStrings:ServiceBus" \
 cd TrainingProject.Api && dotnet run
 ```
 
-Startup log will include:
-
-```
-info: Microsoft.Hosting.Lifetime[14]
-      Now listening on: https://localhost:7001
-```
-
-No errors = emulator connected. If the emulator is unreachable the `ServiceBusClient` will surface errors when it first tries to send (not at startup).
+No errors at startup = emulator connected. If the emulator is unreachable the `ServiceBusClient` surfaces errors when it first tries to send (not at startup).
 
 ---
 
@@ -99,16 +79,15 @@ Submit a training attempt (via the MVC app or Swagger at `https://localhost:7001
 info: TrainingProject.Api.Messaging.ServiceBusTrainingEventPublisher[0]
       Published TrainingAttemptCompletedEvent for attempt 42
 
-info: TrainingProject.Api.Messaging.LeaderboardInvalidationConsumer[0]
-      Leaderboard cache invalidated after attempt 42 (training 1)
-
-info: TrainingProject.Api.Messaging.TrainingResultNotificationConsumer[0]
+info: TrainingProject.Api.Messaging.TrainingCompletionConsumer[0]
       RESULT NOTIFICATION [stub] — 'Alice' completed 'History Training': 8/10 (80.0%)
 ```
 
-Then call `GET /api/leaderboard/top-users` — the response reflects the new score immediately rather than waiting up to 12 minutes for the cache TTL.
+A `TrainingAuditLog` row is also written with the pass/fail verdict (threshold from `Training.PassingScorePercent`, default 70%).
 
 **If publish fails** (emulator stopped mid-run): the API logs an `Error` but the training result is still returned to the caller. The score is already committed to the database.
+
+**If audit write fails**: the consumer abandons the message so Service Bus redelivers it.
 
 ---
 
@@ -121,7 +100,6 @@ Create the required resources:
 ```bash
 az servicebus namespace create --name daf-training-sb --resource-group <rg> --sku Standard
 az servicebus topic create --name training-events --namespace-name daf-training-sb --resource-group <rg>
-az servicebus topic subscription create --name leaderboard-invalidation --topic-name training-events --namespace-name daf-training-sb --resource-group <rg>
 az servicebus topic subscription create --name training-result-notification --topic-name training-events --namespace-name daf-training-sb --resource-group <rg>
 ```
 
@@ -131,7 +109,7 @@ Set the connection string in Azure App Service configuration or Key Vault (never
 ConnectionStrings__ServiceBus=Endpoint=sb://daf-training-sb.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=...
 ```
 
-No code change is required — the same `ServiceBusTrainingEventPublisher` and both consumers run against real Azure.
+No code change is required — the same `ServiceBusTrainingEventPublisher` and consumer run against real Azure.
 
 ---
 
@@ -140,13 +118,12 @@ No code change is required — the same `ServiceBusTrainingEventPublisher` and b
 | File | Role |
 |------|------|
 | `TrainingProject.Contracts/ITrainingEventPublisher.cs` | Interface — lives in Contracts so `TrainingService` (Domain) can depend on it without referencing Api |
-| `TrainingProject.Contracts/TrainingAttemptCompletedEvent.cs` | Message contract — a flat record with all data consumers need |
+| `TrainingProject.Contracts/TrainingAttemptCompletedEvent.cs` | Message contract — flat record with all data consumer needs |
 | `TrainingProject.Contracts/NullTrainingEventPublisher.cs` | No-op registered when connection string is empty (CI, tests) |
-| `TrainingProject.Api/Messaging/ServiceBusTrainingEventPublisher.cs` | Serialises the event to JSON and sends to the `training-events` topic. Sets `MessageId = "attempt-{id}"` for idempotency |
-| `TrainingProject.Api/Messaging/LeaderboardInvalidationConsumer.cs` | `BackgroundService` — reads `leaderboard-invalidation` subscription, removes cache keys |
-| `TrainingProject.Api/Messaging/TrainingResultNotificationConsumer.cs` | `BackgroundService` — reads `training-result-notification` subscription, logs result stub |
+| `TrainingProject.Api/Messaging/ServiceBusTrainingEventPublisher.cs` | Serialises event to JSON and sends to `training-events` topic. Sets `MessageId = "attempt-{id}"` for idempotency |
+| `TrainingProject.Api/Messaging/TrainingCompletionConsumer.cs` | `BackgroundService` — reads `training-result-notification` subscription, writes `TrainingAuditLog`, logs result stub |
 
-`Program.cs` registration (after the Redis block):
+`Program.cs` registration:
 
 ```csharp
 var serviceBusConnection = builder.Configuration.GetConnectionString("ServiceBus");
@@ -154,8 +131,7 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnection))
 {
     builder.Services.AddSingleton(new ServiceBusClient(serviceBusConnection));
     builder.Services.AddSingleton<ITrainingEventPublisher, ServiceBusTrainingEventPublisher>();
-    builder.Services.AddHostedService<LeaderboardInvalidationConsumer>();
-    builder.Services.AddHostedService<TrainingResultNotificationConsumer>();
+    builder.Services.AddHostedService<TrainingCompletionConsumer>();
 }
 else
 {

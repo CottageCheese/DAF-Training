@@ -9,8 +9,6 @@ The API uses `IDistributedCache` throughout. Redis is optional — if the connec
 | Cache key | TTL | Invalidated by |
 |-----------|-----|----------------|
 | `trainings:active` | 5 min | Any admin create/update/delete/publish on a training or question |
-| `leaderboard:top-trainings:{count}` | 12 min | Expires only (no explicit invalidation) |
-| `leaderboard:top-users:{count}` | 12 min | Expires only (no explicit invalidation) |
 
 All keys are prefixed with `TrainingProject:` by StackExchange.Redis (e.g. actual Redis key = `TrainingProject:trainings:active`).
 
@@ -56,14 +54,12 @@ Startup log will not show any Redis errors if the connection succeeded. If Redis
 
 ### Check Redis has keys
 
-After hitting any training list or leaderboard endpoint:
+After hitting any training list endpoint:
 
 ```bash
 redis-cli keys "*"
 # Expected output:
 # TrainingProject:trainings:active
-# TrainingProject:leaderboard:top-trainings:10
-# TrainingProject:leaderboard:top-users:10
 ```
 
 ### Watch cache operations in real time
@@ -82,7 +78,6 @@ The services log cache misses at `Information`/`Debug` level:
 
 ```
 Cache miss for active trainings — querying database
-Cache miss for top-trainings (count=10) — querying database
 ```
 
 No log line = cache hit.

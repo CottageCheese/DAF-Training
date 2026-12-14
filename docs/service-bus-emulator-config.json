@@ -9,7 +9,6 @@
             "Name": "training-events",
             "Properties": {},
             "Subscriptions": [
-              { "Name": "leaderboard-invalidation", "Properties": {} },
               { "Name": "training-result-notification", "Properties": {} }
             ]
           }
