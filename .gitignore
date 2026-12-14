@@ -33,8 +33,11 @@ riderModule.iml
 .DS_Store
 Thumbs.db
 
-## Playwright local secrets
-tests/playwright/.env
+## Local secrets (dotenv) — keep .env.example tracked
+.env
+.env.local
+.env.*.local
+!.env.example
 
 ## Claude Code local settings
 .claude/settings.local.json
