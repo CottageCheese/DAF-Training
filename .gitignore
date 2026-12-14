@@ -39,6 +39,7 @@ tests/playwright/.env
 ## Claude Code local settings
 .claude/settings.local.json
 .claude/skills/
+.claude/scheduled_tasks.lock
 .agents/
 skills-lock.json
 C--Git-DAF-*/
