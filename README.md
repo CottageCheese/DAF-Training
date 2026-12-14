@@ -1,1 +1,67 @@
 # DAF-Training
+
+ASP.NET Core 8 training/survey platform with JWT-authenticated REST API, two MVC frontends (public + admin), and an Angular SPA client.
+
+## Stack
+
+- **Backend**: ASP.NET Core 8, EF Core (SQL Server), ASP.NET Identity, JWT Bearer
+- **Frontends**: Razor MVC (public + admin) and Angular 22 SPA
+- **Infra**: SQL Server distributed session cache, optional Redis (`IDistributedCache`), optional Azure Service Bus
+- **Tests**: xUnit (unit + integration), Playwright + axe-core (WCAG 2 AA), Postman/Newman (E2E)
+
+## Layout
+
+```
+TrainingProject.Contracts/        # DTOs/ViewModels — no dependencies
+TrainingProject.Domain/           # Entities, EF Core, domain services
+TrainingProject.Api/              # REST API (JWT Bearer, Identity)
+TrainingProject.Web.Common/       # Shared web infra (session, cookie auth, ApiClientBase)
+TrainingProject.Web/              # Public MVC site
+TrainingProject.Web.Admin/        # Admin MVC site
+training-angular/                 # Angular SPA
+TrainingProject.*.Tests*/         # xUnit test projects
+tests/playwright/                 # Playwright + axe a11y E2E
+tests/postman/                    # Postman/Newman E2E collection
+```
+
+## Quick Start
+
+Prerequisites: .NET 8 SDK, Node 20+, SQL Server (or LocalDB).
+
+```bash
+dotnet restore
+dotnet build
+
+# Each app in its own terminal
+cd TrainingProject.Api        && dotnet run   # https://localhost:7001
+cd TrainingProject.Web        && dotnet run   # https://localhost:5001
+cd TrainingProject.Web.Admin  && dotnet run   # https://localhost:5003
+cd training-angular           && npm install && npm start   # http://localhost:4200
+```
+
+Seeded admin: `admin@training.local` / `Admin123!`
+
+## Tests
+
+```bash
+dotnet test TrainingProject.sln                     # all .NET tests
+cd tests/playwright && npm test                     # a11y E2E (requires apps running)
+./scripts/run-postman-tests.ps1 -AdminPassword <p> -UserPassword <p>
+```
+
+## Database
+
+SQL Server via `ConnectionStrings:DefaultConnection`. Migrations in `TrainingProject.Domain`:
+
+```bash
+dotnet ef database update --project TrainingProject.Domain --startup-project TrainingProject.Api
+```
+
+Tests run against SQLite in-memory.
+
+## Further Reading
+
+- [CLAUDE.md](CLAUDE.md) — architecture, patterns, feature-add workflow
+- [docs/redis-caching.md](docs/redis-caching.md) — optional Redis cache
+- [docs/service-bus.md](docs/service-bus.md) — optional Azure Service Bus
+- [docs/tests/overview.md](docs/tests/overview.md) — test suite guide
