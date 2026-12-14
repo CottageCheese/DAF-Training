@@ -118,6 +118,56 @@ Tests `AdminTrainingService` — admin CRUD over trainings and questions.
 
 ---
 
+### TrainingModeBehaviorTests (19 methods)
+
+Tests mode-specific rules (Training / Survey / Competitive) across `AdminTrainingService` and `TrainingService`.
+
+**Mode validation / transitions**
+
+| Test | Verifies |
+|------|----------|
+| `CreateTrainingAsync_TrainingWithoutPassingScore_Throws` | Training mode requires `PassingScorePercent` |
+| `CreateTrainingAsync_ForcesTrainingModeRegardlessOfRequest_Survey` | Survey requests coerced server-side |
+| `CreateTrainingAsync_ForcesTrainingModeRegardlessOfRequest_Competitive` | Competitive requests coerced server-side |
+| `UpdateTrainingAsync_ChangingModeAfterAttempts_Throws` | Mode locked once attempts exist |
+| `UpdateTrainingAsync_SameModeAfterAttempts_Succeeds` | Same-mode updates still allowed |
+
+**Survey results aggregation**
+
+| Test | Verifies |
+|------|----------|
+| `GetSurveyResultsAsync_NonSurveyMode_ReturnsNull` | Only valid for Survey mode |
+| `GetSurveyResultsAsync_AggregatesAnswerCountsAndPercentages` | Per-answer counts + percentages |
+| `GetSurveyResultsAsync_IgnoresIncompleteAttempts` | Only completed attempts counted |
+
+**Training results**
+
+| Test | Verifies |
+|------|----------|
+| `GetTrainingResultsAsync_NonTrainingMode_ReturnsNull` | Only valid for Training mode |
+| `GetTrainingResultsAsync_DerivesPassFailFromThreshold` | Pass/fail derived from `PassingScorePercent` |
+| `GetTrainingResultsAsync_UsesBestAttemptPerUser` | Best score per user when multiple attempts |
+
+**Active trainings — per-user flags**
+
+| Test | Verifies |
+|------|----------|
+| `GetActiveTrainingsForUserAsync_NoAttempts_FlagsAllFalse` | Default flags when user has no attempts |
+| `GetActiveTrainingsForUserAsync_CompetitiveAttempt_SetsCompletedFlag` | Competitive attempt flips completed flag |
+| `GetActiveTrainingsForUserAsync_TrainingFailure_PassedIsFalse` | Failing training attempt leaves passed=false |
+| `GetActiveTrainingsForUserAsync_DoesNotMutateCachedList` | Per-user flags computed off a copy — cache untouched |
+
+**Attempt start rules**
+
+| Test | Verifies |
+|------|----------|
+| `StartAttemptAsync_Competitive_SecondAttempt_Throws` | One attempt per user in Competitive |
+| `StartAttemptAsync_Survey_SecondAttempt_Throws` | One attempt per user in Survey |
+| `StartAttemptAsync_Training_RetakeAllowedUntilPass` | Training retakes allowed while failing |
+| `StartAttemptAsync_Training_AfterPass_Throws` | No retakes once user has passed |
+
+---
+
 ### TokenServiceTests (16 methods)
 
 Tests `TokenService` — JWT access tokens and refresh token lifecycle.

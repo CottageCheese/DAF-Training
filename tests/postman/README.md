@@ -22,7 +22,6 @@
 7. Start Attempt → sets `attemptId`, `firstQuestionId`, `firstAnswerId`
 8. Submit Attempt
 9. Get Result
-10. Top Trainings / Top Users
 
 ## Running via Newman (CLI)
 

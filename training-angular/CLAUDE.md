@@ -188,19 +188,23 @@ Defined in `app.routes.ts` and `features/training/training.routes.ts`.
 **Framework:** Karma + Jasmine
 **Run:** `npm test`
 
-9 spec files exist (services, guards, interceptor, one component):
+13 spec files exist (services, guards, interceptor, components):
 
 | File | Covers |
 |---|---|
+| `core/api.spec.ts` | Runtime config precedence, URL builder |
 | `core/auth/auth.service.spec.ts` | Login, register, refresh, deduplication |
 | `core/auth/token-storage.service.spec.ts` | localStorage get/set/clear/expiry |
 | `core/guards/auth.guard.spec.ts` | Redirect when unauthenticated |
 | `core/guards/already-logged-in.guard.spec.ts` | Redirect when authenticated |
 | `core/interceptors/auth.interceptor.spec.ts` | Token injection, 401 retry, refresh |
+| `features/history/history.component.spec.ts` | History list rendering |
 | `features/history/history.service.spec.ts` | History loading |
 | `features/training/training.service.spec.ts` | Training CRUD operations |
 | `features/training/take-training/take-training.component.spec.ts` | Training UI state |
+| `features/training/training-list/training-list.component.spec.ts` | Training list rendering |
 | `shared/components/grade-badge/grade-badge.component.spec.ts` | Grade → CSS class |
+| `shared/components/navbar/navbar.component.spec.ts` | Navbar auth state |
 
 **Patterns:**
 - `TestBed.configureTestingModule()` for dependency injection
@@ -314,7 +318,7 @@ export class MyFeatureComponent {
 
 - **Production API URL** — set at deploy time by overwriting `public/assets/config.json`; fallback is `environment.apiBase` (dev URL) if fetch fails
 - **Dual API surface on services** — each service exposes both `_items$` (BehaviorSubject) and `items` (signal); only signals should be read in components
-- **Sparse test coverage** — 9 spec files for ~20 components/services; most feature components have no tests
+- **Partial test coverage** — 13 spec files; core services/guards/interceptor covered, some feature components still bare
 - **No E2E tests** — no Cypress or Playwright setup
 - **Route params via snapshot** — `TakeTrainingComponent` and `TrainingResultComponent` read `ActivatedRoute.snapshot.params` rather than using `withComponentInputBinding()`; means no live param updates
 - **No pagination** — history endpoint returns all records; could become a problem at scale
