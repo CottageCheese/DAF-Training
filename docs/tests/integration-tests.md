@@ -75,14 +75,13 @@ Calls `POST /api/auth/login` to get real tokens. Caches `AuthResponse` per `(ema
 
 ### Test Collections
 
-Four xUnit collection fixtures isolate factory instances per domain:
+Three xUnit collection fixtures isolate factory instances per domain:
 
 | Collection | Factory |
 |------------|---------|
 | `AuthTestsCollection` | Shared across Auth tests |
 | `TrainingTestsCollection` | Shared across Training tests |
 | `AdminTestsCollection` | Shared across Admin tests |
-| `LeaderboardTestsCollection` | Shared across Leaderboard tests |
 
 Each collection gets its own `CustomWebApplicationFactory` and seeded database.
 
@@ -189,18 +188,3 @@ Admin tests call `EvictTrainingCacheAsync()` before assertions that depend on fr
 ### Admin/AdminQuestionCrudTests
 
 `/api/admin/trainings/{id}/questions` — add, update, delete questions within a training.
-
----
-
-### Leaderboard/LeaderboardTests (6 methods)
-
-`GET /api/leaderboard/trainings` and `GET /api/leaderboard/users`
-
-| Test | Expected |
-|------|----------|
-| `GetTopTrainings_Returns200WithRankedList` | 200, ranked list |
-| `GetTopTrainings_Anonymous_Returns200` | No auth required |
-| `GetTopTrainings_CountDefault_Returns10OrFewer` | Default limit 10 |
-| `GetTopTrainings_CountClamped_MaxIs50` | Max limit 50 |
-| `GetTopUsers_Returns200WithRankedList` | 200, ranked list |
-| `GetTopUsers_Anonymous_Returns200` | No auth required |

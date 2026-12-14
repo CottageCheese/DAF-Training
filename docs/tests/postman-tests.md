@@ -61,8 +61,6 @@ The collection runs a full E2E flow in sequence:
 8. **Start Attempt** — user starts an attempt, stores `attemptId`
 9. **Submit Attempt** — user submits answers
 10. **Get Result** — user retrieves score and grade
-11. **Top Trainings** — anonymous leaderboard check
-12. **Top Users** — anonymous leaderboard check
 
 Each request has inline test scripts validating status codes and response shapes.
 

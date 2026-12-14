@@ -6,7 +6,7 @@ Two projects cover unit-level testing. No HTTP, no running servers — just serv
 
 | Project | Tests Service(s) |
 |---------|-----------------|
-| `TrainingProject.Domain.Tests` | `TrainingService`, `AdminTrainingService`, `LeaderboardService` |
+| `TrainingProject.Domain.Tests` | `TrainingService`, `AdminTrainingService` |
 | `TrainingProject.Api.Tests` | `TokenService` (JWT) |
 
 ## Run
@@ -115,19 +115,6 @@ Tests `AdminTrainingService` — admin CRUD over trainings and questions.
 | `AddQuestionAsync_PersistsQuestionAndAnswers` | Creates question with answers |
 | `UpdateQuestionAsync_ReplacesAllAnswers` | Update replaces entire answer set |
 | `DeleteQuestionAsync_NonExistent_ReturnsFalse` | Returns false for missing question |
-
----
-
-### LeaderboardServiceTests (4 methods)
-
-Tests `LeaderboardService` — ranking logic.
-
-| Test | Verifies |
-|------|----------|
-| `GetTopTrainingsAsync_RankedByCompletedAttemptCount` | Trainings ranked by completion count |
-| `GetTopTrainingsAsync_ExcludesIncompleteAttempts` | Only completed attempts count |
-| `GetTopUsersAsync_RankedByBestScorePercent` | Users ranked by best score percentage |
-| `GetTopUsersAsync_BestScorePercentRoundedToOneDecimal` | Score rounded to 1 decimal place |
 
 ---
 

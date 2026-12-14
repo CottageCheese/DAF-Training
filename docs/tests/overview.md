@@ -29,11 +29,11 @@ dotnet test TrainingProject.Tests.Integration
 
 ## What Each Suite Covers
 
-**Unit tests** verify business logic in isolation — scoring, grading, leaderboard ranking, token generation/rotation. No HTTP involved.
+**Unit tests** verify business logic in isolation — scoring, grading, token generation/rotation. No HTTP involved.
 
 **Integration tests** verify the HTTP surface — status codes, response shapes, auth enforcement, admin authorization, training visibility rules.
 
-**Postman tests** verify the full E2E flow — register, login, create training, publish, take training, submit, check leaderboard — against a live running server.
+**Postman tests** verify the full E2E flow — register, login, create training, publish, take training, submit, get result — against a live running server.
 
 ## Further Reading
 
