@@ -30,7 +30,7 @@
 }
 
 <div class="history-page">
-    <div class="lb-hero">
+    <div class="page-hero">
         <div>
             <h1>Your history</h1>
             <p>Every attempt you've made. Jump back into any result.</p>
@@ -92,7 +92,7 @@
                         <span class="h-title">@attempt.TrainingTitle</span>
                         <span class="h-ratio">@attempt.Score / @attempt.TotalQuestions correct</span>
                     </div>
-                    <span class="lb-metric @ScoreTone(attempt.Percentage)">@pct%</span>
+                    <span class="list-card__metric @ScoreTone(attempt.Percentage)">@pct%</span>
                     <span class="grade-pill @GradeTone(attempt.Percentage)" aria-hidden="true" style="margin: 0;">
                         <span class="pill"><span>@GradeInitial(attempt.Grade)</span></span> @attempt.Grade
                     </span>

@@ -78,19 +78,19 @@
     <div class="dash-split">
         @if (Model.TrainingTodo.Any())
         {
-            <section class="lb-card" aria-labelledby="dash-training-heading">
-                <header class="lb-head">
+            <section class="list-card" aria-labelledby="dash-training-heading">
+                <header class="list-card__head">
                     <h2 id="dash-training-heading">Training to complete</h2>
                 </header>
-                <ol class="lb-list">
+                <ol class="list-card__body">
                     @foreach (var q in Model.TrainingTodo)
                     {
-                        <li class="lb-row">
+                        <li class="list-card__row">
                             <span class="monogram @MonoClass(q.Title)" aria-hidden="true">@Initial(q.Title)</span>
                             <span></span>
-                            <div class="lb-primary">
-                                <span class="lb-name">@q.Title</span>
-                                <span class="lb-sub">@q.QuestionCount questions @(q.UserHasCompleted ? "· Retake available" : "")</span>
+                            <div class="list-card__primary">
+                                <span class="list-card__name">@q.Title</span>
+                                <span class="list-card__sub">@q.QuestionCount questions @(q.UserHasCompleted ? "· Retake available" : "")</span>
                             </div>
                             <form asp-controller="Training" asp-action="Start" method="post" style="margin:0">
                                 @Html.AntiForgeryToken()
@@ -107,19 +107,19 @@
 
         @if (Model.PendingTrainings.Any())
         {
-            <section class="lb-card" aria-labelledby="dash-trainings-heading">
-                <header class="lb-head">
+            <section class="list-card" aria-labelledby="dash-trainings-heading">
+                <header class="list-card__head">
                     <h2 id="dash-trainings-heading">Trainings to take</h2>
                 </header>
-                <ol class="lb-list">
+                <ol class="list-card__body">
                     @foreach (var q in Model.PendingTrainings)
                     {
-                        <li class="lb-row">
+                        <li class="list-card__row">
                             <span class="monogram @MonoClass(q.Title)" aria-hidden="true">@Initial(q.Title)</span>
                             <span></span>
-                            <div class="lb-primary">
-                                <span class="lb-name">@q.Title</span>
-                                <span class="lb-sub">@q.QuestionCount questions</span>
+                            <div class="list-card__primary">
+                                <span class="list-card__name">@q.Title</span>
+                                <span class="list-card__sub">@q.QuestionCount questions</span>
                             </div>
                             <form asp-controller="Training" asp-action="Start" method="post" style="margin:0">
                                 @Html.AntiForgeryToken()
@@ -134,19 +134,19 @@
 
         @if (Model.OpenSurveys.Any())
         {
-            <section class="lb-card" aria-labelledby="dash-surveys-heading">
-                <header class="lb-head">
+            <section class="list-card" aria-labelledby="dash-surveys-heading">
+                <header class="list-card__head">
                     <h2 id="dash-surveys-heading">Open surveys</h2>
                 </header>
-                <ol class="lb-list">
+                <ol class="list-card__body">
                     @foreach (var q in Model.OpenSurveys)
                     {
-                        <li class="lb-row">
+                        <li class="list-card__row">
                             <span class="monogram @MonoClass(q.Title)" aria-hidden="true">@Initial(q.Title)</span>
                             <span></span>
-                            <div class="lb-primary">
-                                <span class="lb-name">@q.Title</span>
-                                <span class="lb-sub">@q.QuestionCount questions</span>
+                            <div class="list-card__primary">
+                                <span class="list-card__name">@q.Title</span>
+                                <span class="list-card__sub">@q.QuestionCount questions</span>
                             </div>
                             <form asp-controller="Training" asp-action="Start" method="post" style="margin:0">
                                 @Html.AntiForgeryToken()
@@ -159,37 +159,37 @@
             </section>
         }
 
-        <section class="lb-card" aria-labelledby="dash-recent-heading">
-            <header class="lb-head">
+        <section class="list-card" aria-labelledby="dash-recent-heading">
+            <header class="list-card__head">
                 <h2 id="dash-recent-heading">Recent activity</h2>
                 <a asp-controller="History" asp-action="Index" class="filter-chip" style="margin-left: auto;">View all</a>
             </header>
 
             @if (!Model.RecentAttempts.Any())
             {
-                <p class="lb-empty">No attempts yet.</p>
+                <p class="list-card__empty">No attempts yet.</p>
             }
             else
             {
-                <ol class="lb-list">
+                <ol class="list-card__body">
                     @foreach (var a in Model.RecentAttempts)
                     {
                         var pct = (int)Math.Round(a.Percentage);
-                        <li class="lb-row">
+                        <li class="list-card__row">
                             <span class="monogram @MonoClass(a.TrainingTitle)" aria-hidden="true">@Initial(a.TrainingTitle)</span>
                             <span></span>
-                            <div class="lb-primary">
+                            <div class="list-card__primary">
                                 <a asp-controller="Training" asp-action="Results" asp-route-attemptId="@a.AttemptId"
-                                   class="lb-name" style="text-decoration: none; color: inherit;">@a.TrainingTitle</a>
-                                <span class="lb-sub">@ModeLabel(a.Mode) · @a.CompletedAt.ToLocalTime().ToString("MMM d · HH:mm")</span>
+                                   class="list-card__name" style="text-decoration: none; color: inherit;">@a.TrainingTitle</a>
+                                <span class="list-card__sub">@ModeLabel(a.Mode) · @a.CompletedAt.ToLocalTime().ToString("MMM d · HH:mm")</span>
                             </div>
                             @if (a.Mode == TrainingMode.Survey)
                             {
-                                <span class="lb-metric">Submitted</span>
+                                <span class="list-card__metric">Submitted</span>
                             }
                             else
                             {
-                                <span class="lb-metric @ScoreTone(a.Percentage)" aria-label="Scored @pct percent">@pct%</span>
+                                <span class="list-card__metric @ScoreTone(a.Percentage)" aria-label="Scored @pct percent">@pct%</span>
                             }
                         </li>
                     }
