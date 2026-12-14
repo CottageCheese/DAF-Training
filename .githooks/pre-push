@@ -6,6 +6,16 @@ set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
 
+ensure_deps() {
+    local dir="$1"
+    if [ ! -d "$dir/node_modules" ]; then
+        echo "==> Installing deps in $dir (npm ci)"
+        (cd "$dir" && npm ci)
+    fi
+}
+
+ensure_deps "$repo_root/training-angular"
+
 echo "==> Angular build (--configuration ci)"
 (cd "$repo_root/training-angular" && npm run build -- --configuration ci)
 
@@ -36,6 +46,8 @@ if ! $stack_up; then
 EOF
     exit 0
 fi
+
+ensure_deps "$repo_root/tests/playwright"
 
 echo "==> Playwright a11y (MVC + Angular)"
 (cd "$repo_root/tests/playwright" && npx playwright test)
