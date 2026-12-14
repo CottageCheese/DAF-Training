@@ -102,7 +102,10 @@ dotnet ef database update --project TrainingProject.Domain --startup-project Tra
 
 `.githooks/pre-push` runs the Angular CI build + unit tests locally so
 CI-only regressions (e.g. `--configuration ci` env wiring) surface
-before push. Enable once per clone:
+before push. It also runs the Playwright a11y suite **if** the four
+dev servers (API 7000, Web 5001, Admin 5003, Angular 4200) are already
+up locally; if any server is down the a11y step is skipped with a
+warning (CI still runs it). Enable once per clone:
 
 ```bash
 git config core.hooksPath .githooks

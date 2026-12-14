@@ -1,13 +1,41 @@
 #!/usr/bin/env bash
-# Lightweight pre-push: reproduces the CI Angular build + unit tests.
-# Enable once per clone with:  git config core.hooksPath .githooks
+# Pre-push: Angular CI build + unit tests, plus Playwright a11y when
+# the dev stack is already running locally.
+# Enable once per clone:  git config core.hooksPath .githooks
 set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
-cd "$repo_root/training-angular"
 
 echo "==> Angular build (--configuration ci)"
-npm run build -- --configuration ci
+(cd "$repo_root/training-angular" && npm run build -- --configuration ci)
 
 echo "==> Angular unit tests (headless)"
-npm test -- --watch=false --browsers=ChromeHeadless
+(cd "$repo_root/training-angular" && npm test -- --watch=false --browsers=ChromeHeadless)
+
+# Playwright a11y — only when API + both MVC sites + Angular are up.
+echo "==> Checking dev stack for Playwright a11y run"
+check_url() {
+    curl -fsSk --max-time 2 "$1" > /dev/null 2>&1
+}
+
+stack_up=true
+check_url "http://localhost:7000/health"     || stack_up=false
+check_url "https://localhost:5001/"          || stack_up=false
+check_url "https://localhost:5003/"          || stack_up=false
+check_url "http://localhost:4200/"           || stack_up=false
+
+if ! $stack_up; then
+    cat <<'EOF'
+==> Dev stack not fully up — skipping Playwright a11y.
+    To include a11y in pre-push, start all four apps first:
+      - TrainingProject.Api        (http://localhost:7000)
+      - TrainingProject.Web        (https://localhost:5001)
+      - TrainingProject.Web.Admin  (https://localhost:5003)
+      - training-angular           (http://localhost:4200)
+    CI will still run the full a11y suite on push.
+EOF
+    exit 0
+fi
+
+echo "==> Playwright a11y (MVC + Angular)"
+(cd "$repo_root/tests/playwright" && npx playwright test)
