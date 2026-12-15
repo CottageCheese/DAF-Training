@@ -1,0 +1,21 @@
+title = "DAF-Training gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known-safe test fixtures and documented placeholders"
+paths = [
+  '''(^|/)appsettings\.Test\.json$''',
+  '''(^|/)tests/playwright/\.env\.example$''',
+  '''(^|/)TrainingProject\.(Domain|Api|Tests\.Integration)\.Tests/''',
+  '''(^|/)docs/''',
+]
+regexes = [
+  '''REPLACE_ME_VIA_USER_SECRETS_OR_ENV_MIN_32_CHARS''',
+  '''super-secret-key-for-testing-only-32chars!!''',
+  '''integration-test-secret-key-32-chars-minimum!!''',
+  '''Admin@123Test!''',
+  '''Admin123!''',
+  '''YOUR_(SERVER|DATABASE|USER|PASSWORD)''',
+]
