@@ -41,13 +41,13 @@ public abstract class ApiTestBase : IDisposable
         var userStore = new UserStore<ApplicationUser>(Db);
         UserManager = new UserManager<ApplicationUser>(
             userStore,
-            null,
+            optionsAccessor: null!,
             new PasswordHasher<ApplicationUser>(),
             Array.Empty<IUserValidator<ApplicationUser>>(),
             Array.Empty<IPasswordValidator<ApplicationUser>>(),
             new UpperInvariantLookupNormalizer(),
             new IdentityErrorDescriber(),
-            null,
+            services: null!,
             NullLogger<UserManager<ApplicationUser>>.Instance);
 
         TokenService = new TokenService(JwtOptions, UserManager, Db, NullLogger<TokenService>.Instance);
