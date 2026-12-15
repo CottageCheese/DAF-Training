@@ -1,10 +1,17 @@
 # DAF-Training
 
-ASP.NET Core 8 training/survey platform with JWT-authenticated REST API, two MVC frontends (public + admin), and an Angular SPA client.
+[![Unit Tests](https://github.com/CottageCheese/DAF-Training/actions/workflows/unit-tests.yml/badge.svg)](https://github.com/CottageCheese/DAF-Training/actions/workflows/unit-tests.yml)
+[![Accessibility](https://github.com/CottageCheese/DAF-Training/actions/workflows/playwright-accessibility.yml/badge.svg)](https://github.com/CottageCheese/DAF-Training/actions/workflows/playwright-accessibility.yml)
+[![Postman](https://github.com/CottageCheese/DAF-Training/actions/workflows/postman-tests.yml/badge.svg)](https://github.com/CottageCheese/DAF-Training/actions/workflows/postman-tests.yml)
+[![Format](https://github.com/CottageCheese/DAF-Training/actions/workflows/format.yml/badge.svg)](https://github.com/CottageCheese/DAF-Training/actions/workflows/format.yml)
+[![CodeQL](https://github.com/CottageCheese/DAF-Training/actions/workflows/codeql.yml/badge.svg)](https://github.com/CottageCheese/DAF-Training/actions/workflows/codeql.yml)
+[![Gitleaks](https://github.com/CottageCheese/DAF-Training/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/CottageCheese/DAF-Training/actions/workflows/gitleaks.yml)
+
+ASP.NET Core 10 training/survey platform with JWT-authenticated REST API, two MVC frontends (public + admin), and an Angular SPA client.
 
 ## Stack
 
-- **Backend**: ASP.NET Core 8, EF Core (SQL Server), ASP.NET Identity, JWT Bearer
+- **Backend**: ASP.NET Core 10, EF Core (SQL Server), ASP.NET Identity, JWT Bearer
 - **Frontends**: Razor MVC (public + admin) and Angular 22 SPA
 - **Infra**: SQL Server distributed session cache, optional Redis (`IDistributedCache`), optional Azure Service Bus
 - **Tests**: xUnit (unit + integration), Playwright + axe-core (WCAG 2 AA), Postman/Newman (E2E)
