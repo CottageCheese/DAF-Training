@@ -1,0 +1,43 @@
+# Normalise text files to LF in the repo; checkout as platform-native.
+* text=auto
+
+# Source/config: force LF for cross-platform consistency.
+*.cs            text eol=lf
+*.cshtml        text eol=lf
+*.razor         text eol=lf
+*.csproj        text eol=lf
+*.sln           text eol=lf
+*.json          text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+*.md            text eol=lf
+*.ts            text eol=lf
+*.js            text eol=lf
+*.html          text eol=lf
+*.css           text eol=lf
+*.scss          text eol=lf
+*.editorconfig  text eol=lf
+*.toml          text eol=lf
+.gitignore      text eol=lf
+.gitattributes  text eol=lf
+
+# Shell scripts must be LF (git hooks).
+*.sh            text eol=lf
+.githooks/*     text eol=lf
+
+# Windows scripts — pwsh handles LF fine, keep consistent with rest of repo.
+*.ps1           text eol=lf
+*.cmd           text eol=crlf
+*.bat           text eol=crlf
+
+# Binary — never touch.
+*.png           binary
+*.jpg           binary
+*.jpeg          binary
+*.gif           binary
+*.ico           binary
+*.pdf           binary
+*.zip           binary
+*.dll           binary
+*.exe           binary
+*.db            binary
