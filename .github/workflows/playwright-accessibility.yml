@@ -6,9 +6,17 @@ on:
   pull_request:
     branches: [ "main" ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   accessibility:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     services:
       mssql:
@@ -33,10 +41,24 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('tests/playwright/package-lock.json') }}
+          restore-keys: playwright-${{ runner.os }}-
 
       - name: Generate dev certificate (Playwright ignores HTTPS errors)
         run: dotnet dev-certs https
