@@ -14,6 +14,12 @@ ensure_deps() {
     fi
 }
 
+echo "==> dotnet format (verify)"
+(cd "$repo_root" && dotnet format TrainingProject.sln --verify-no-changes --no-restore) || {
+    echo "!! Formatting issues. Run: dotnet format TrainingProject.sln" >&2
+    exit 1
+}
+
 ensure_deps "$repo_root/training-angular"
 
 echo "==> Angular build (--configuration ci)"

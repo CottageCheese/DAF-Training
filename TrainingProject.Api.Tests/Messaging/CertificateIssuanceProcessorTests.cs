@@ -123,16 +123,16 @@ public class CertificateIssuanceProcessorTests : ApiTestBase
 
     private static TrainingAttemptCompletedEvent EventFor(
         ApplicationUser user, Training training, int score, int total) => new()
-    {
-        AttemptId = Random.Shared.Next(1, 100_000),
-        TrainingId = training.Id,
-        TrainingTitle = training.Title,
-        UserId = user.Id,
-        UserDisplayName = user.DisplayName ?? "",
-        Score = score,
-        TotalQuestions = total,
-        CompletedAt = DateTime.UtcNow
-    };
+        {
+            AttemptId = Random.Shared.Next(1, 100_000),
+            TrainingId = training.Id,
+            TrainingTitle = training.Title,
+            UserId = user.Id,
+            UserDisplayName = user.DisplayName ?? "",
+            Score = score,
+            TotalQuestions = total,
+            CompletedAt = DateTime.UtcNow
+        };
 
     private sealed class FakeRenderer : ICertificateRenderer
     {
