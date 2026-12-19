@@ -63,4 +63,16 @@ test.describe('MVC admin pages', () => {
     await page.waitForLoadState('networkidle');
     await checkPageA11y(page, testInfo);
   });
+
+  test('access denied', async ({ page }, testInfo) => {
+    await page.goto('/Account/AccessDenied');
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
+
+  test('error page', async ({ page }, testInfo) => {
+    await page.goto('/Home/Error');
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
 });

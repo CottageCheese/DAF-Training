@@ -9,7 +9,7 @@
         @if (Model.ShowRequestId)
         {
             <p class="text-muted">
-                <small>Request ID: <code>@Model.RequestId</code></small>
+                <small>Request ID: <span class="font-monospace">@Model.RequestId</span></small>
             </p>
         }
         <a asp-controller="Admin" asp-action="Index" class="btn btn-dark">Go to dashboard</a>
