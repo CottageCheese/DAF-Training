@@ -7,14 +7,27 @@ test.use({ storageState: MVC_USER_STATE_PATH });
 
 test.describe('MVC user pages', () => {
   let attemptId: number;
+  let trainingId: number;
 
   test.beforeAll(async () => {
     const data = JSON.parse(fs.readFileSync(TEST_DATA_PATH, 'utf-8'));
     attemptId = data.attemptId;
+    trainingId = data.trainingId;
   });
 
   test('training list', async ({ page }, testInfo) => {
     await page.goto('/Training/Index');
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
+
+  test('take training form', async ({ page }, testInfo) => {
+    await page.goto('/Training/Index');
+    await page.waitForLoadState('networkidle');
+    await Promise.all([
+      page.waitForURL(/\/Training\//),
+      page.locator(`form[action*="/Training/Start"] button[type="submit"][value="${trainingId}"], form[action*="/Training/Start"] button[type="submit"]`).first().click(),
+    ]);
     await page.waitForLoadState('networkidle');
     await checkPageA11y(page, testInfo);
   });

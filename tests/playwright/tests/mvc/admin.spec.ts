@@ -51,4 +51,16 @@ test.describe('MVC admin pages', () => {
     await page.waitForLoadState('networkidle');
     await checkPageA11y(page, testInfo);
   });
+
+  test('training results', async ({ page }, testInfo) => {
+    await page.goto(`/Admin/TrainingResults/${trainingId}`);
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
+
+  test('audit log', async ({ page }, testInfo) => {
+    await page.goto('/Admin/AuditLog');
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
 });
