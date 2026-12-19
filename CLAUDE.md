@@ -66,6 +66,18 @@ cd TrainingProject.Tests.Integration && dotnet test
 - **Cookie isolation**: Public site uses `.TrainingProject.Session`/`.TrainingProject.Auth`; Admin uses `.TrainingProject.Admin.Session`/`.TrainingProject.Admin.Auth`
 - **Seeded admin**: `admin@training.local` / `Admin123!` with `Admin` role (via `SeedData.InitialiseAsync`)
 
+## Messaging (Azure Service Bus)
+
+Topic `training-events` fans out to two subscriptions:
+- `training-result-notification` → `TrainingCompletionConsumer` (audit log)
+- `training-certificate` → `CertificateIssuanceConsumer` (PDF + blob + email on pass)
+
+Both are gated by `ConnectionStrings:ServiceBus`; empty → all messaging disabled, `NullTrainingEventPublisher` registered. Idempotency: `IssuedCertificates.AttemptId` unique index. See `docs/service-bus.md` and `docs/showcase-certificates.md`.
+
+Certificate pipeline deps also soft-fail: empty `Smtp:Host` → `NullEmailSender` (logs instead), empty `ConnectionStrings:BlobStorage` → Azurite (`UseDevelopmentStorage=true`).
+
+QuestPDF renderer uses **Lato** (shipped with QuestPDF); do not reintroduce `Helvetica` — since QuestPDF 2026.9, missing font families throw instead of falling back to system fonts.
+
 ## Training Visibility
 
 Trainings have `PublishedAt` (nullable `DateTime`), **not** an `IsActive` boolean:

@@ -14,6 +14,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TrainingAttemptAnswer> TrainingAttemptAnswers => Set<TrainingAttemptAnswer>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<TrainingAuditLog> TrainingAuditLogs => Set<TrainingAuditLog>();
+    public DbSet<IssuedCertificate> IssuedCertificates => Set<IssuedCertificate>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -79,6 +80,18 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .WithMany()
                 .HasForeignKey(a => a.SelectedAnswerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<IssuedCertificate>(e =>
+        {
+            e.Property(c => c.TrainingTitle).HasMaxLength(200).IsRequired();
+            e.Property(c => c.UserId).HasMaxLength(450).IsRequired();
+            e.Property(c => c.UserDisplayName).HasMaxLength(50).IsRequired();
+            e.Property(c => c.UserEmail).HasMaxLength(256).IsRequired();
+            e.Property(c => c.SerialNumber).HasMaxLength(40).IsRequired();
+            e.Property(c => c.BlobUri).HasMaxLength(2048).IsRequired();
+            e.HasIndex(c => c.AttemptId).IsUnique();
+            e.HasIndex(c => c.SerialNumber).IsUnique();
         });
 
         builder.Entity<RefreshToken>(e =>

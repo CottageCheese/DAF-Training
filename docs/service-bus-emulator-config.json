@@ -9,7 +9,8 @@
             "Name": "training-events",
             "Properties": {},
             "Subscriptions": [
-              { "Name": "training-result-notification", "Properties": {} }
+              { "Name": "training-result-notification", "Properties": {} },
+              { "Name": "training-certificate", "Properties": {} }
             ]
           }
         ]

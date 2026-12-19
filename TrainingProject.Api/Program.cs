@@ -1,12 +1,14 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Azure.Messaging.ServiceBus;
+using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.IdentityModel.Tokens;
+using TrainingProject.Api.Certificates;
 using TrainingProject.Api.Infrastructure;
 using TrainingProject.Api.Messaging;
 using TrainingProject.Api.Services;
@@ -14,6 +16,9 @@ using TrainingProject.Contracts;
 using TrainingProject.Domain.Data;
 using TrainingProject.Domain.Models.Domain;
 using TrainingProject.Domain.Services;
+
+// QuestPDF Community licence (free for revenue < $1M).
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -113,13 +118,42 @@ switch (cacheMode.ToLowerInvariant())
         break;
 }
 
-// Service Bus
+// Certificate rendering (cheap, always registered)
+builder.Services.AddSingleton<ICertificateRenderer, QuestPdfCertificateRenderer>();
+
+// Email sender — MailKit SMTP when Smtp:Host set, otherwise no-op logger.
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+var smtpHost = builder.Configuration["Smtp:Host"];
+if (!string.IsNullOrWhiteSpace(smtpHost))
+    builder.Services.AddSingleton<IEmailSender, MailKitSmtpEmailSender>();
+else
+    builder.Services.AddSingleton<IEmailSender, NullEmailSender>();
+
+// Service Bus + certificate issuance (fan-out subscriber)
 var serviceBusConnection = builder.Configuration.GetConnectionString("ServiceBus");
 if (!string.IsNullOrWhiteSpace(serviceBusConnection))
 {
     builder.Services.AddSingleton(new ServiceBusClient(serviceBusConnection));
     builder.Services.AddSingleton<ITrainingEventPublisher, ServiceBusTrainingEventPublisher>();
     builder.Services.AddHostedService<TrainingCompletionConsumer>();
+
+    // Blob storage for certificates. Azurite fallback when no connection string is configured.
+    var blobConnection = builder.Configuration.GetConnectionString("BlobStorage");
+    var effectiveBlobConnection = string.IsNullOrWhiteSpace(blobConnection)
+        ? "UseDevelopmentStorage=true"
+        : blobConnection;
+    var certificateContainerName = builder.Configuration["Certificates:ContainerName"] ?? "certificates";
+
+    builder.Services.AddSingleton(_ =>
+    {
+        var blobService = new BlobServiceClient(effectiveBlobConnection);
+        var container = blobService.GetBlobContainerClient(certificateContainerName);
+        container.CreateIfNotExists();
+        return container;
+    });
+    builder.Services.AddSingleton<ICertificateStore, AzureBlobCertificateStore>();
+    builder.Services.AddScoped<CertificateIssuanceProcessor>();
+    builder.Services.AddHostedService<CertificateIssuanceConsumer>();
 }
 else
 {
