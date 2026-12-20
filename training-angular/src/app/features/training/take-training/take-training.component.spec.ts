@@ -119,4 +119,47 @@ describe('TakeTrainingComponent', () => {
     component.ngOnInit();
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/trainings']);
   });
+
+  it('computes progress as a rounded percentage', () => {
+    expect(component['progress']()).toBe(50);
+    component['selectAnswer'](1, 1);
+    component['next']();
+    expect(component['progress']()).toBe(100);
+  });
+
+  it('keyboard A selects first answer; B selects second', () => {
+    component.handleKeyboard(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(component['selections']().get(1)).toBe(1);
+    component.handleKeyboard(new KeyboardEvent('keydown', { key: 'B' }));
+    expect(component['selections']().get(1)).toBe(2);
+  });
+
+  it('keyboard Enter advances when canGoNext', () => {
+    component['selectAnswer'](1, 1);
+    component.handleKeyboard(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(component['currentIndex']()).toBe(1);
+  });
+
+  it('keyboard Enter on last question with full answers submits', () => {
+    mockTrainingService.submitTraining.and.returnValue(of(mockResult));
+    component['selectAnswer'](1, 1);
+    component['selectAnswer'](2, 3);
+    component['next']();
+    component.handleKeyboard(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(mockTrainingService.submitTraining).toHaveBeenCalled();
+  });
+
+  it('keyboard ignores keys outside answer range', () => {
+    component.handleKeyboard(new KeyboardEvent('keydown', { key: 'Z' }));
+    expect(component['selections']().size).toBe(0);
+  });
+
+  it('clears submitting flag on submit error', () => {
+    mockTrainingService.submitTraining.and.returnValue(throwError(() => new Error('boom')));
+    component['selectAnswer'](1, 1);
+    component['selectAnswer'](2, 3);
+    component['submit'](1);
+    expect(component['submitting']()).toBeFalse();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  });
 });
