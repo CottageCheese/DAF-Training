@@ -147,6 +147,51 @@ public class TrainingServiceTests : DomainTestBase
         result.Should().BeNull();
     }
 
+    [Fact]
+    public async Task GetUserAttemptHistoryAsync_ReturnsOnlyCompletedForUser_NewestFirst()
+    {
+        var seed = await DomainTestSeeder.SeedAsync(Db);
+
+        var older = AddAttempt(seed.PublishedTraining.Id, seed.User.Id,
+            completedAt: DateTime.UtcNow.AddHours(-2), score: 2);
+        var newer = AddAttempt(seed.PublishedTraining.Id, seed.User.Id,
+            completedAt: DateTime.UtcNow.AddHours(-1), score: 1);
+        var inProgress = AddAttempt(seed.PublishedTraining.Id, seed.User.Id,
+            completedAt: null, score: 0);
+        await Db.SaveChangesAsync();
+
+        var history = await _svc.GetUserAttemptHistoryAsync(seed.User.Id);
+
+        history.Should().HaveCount(2);
+        history[0].AttemptId.Should().Be(newer.Id);
+        history[1].AttemptId.Should().Be(older.Id);
+        history.Should().OnlyContain(h => h.TrainingTitle == seed.PublishedTraining.Title);
+        history.Should().NotContain(h => h.AttemptId == inProgress.Id);
+    }
+
+    [Fact]
+    public async Task GetUserAttemptHistoryAsync_ExcludesOtherUsers()
+    {
+        var seed = await DomainTestSeeder.SeedAsync(Db);
+        AddAttempt(seed.PublishedTraining.Id, seed.User.Id,
+            completedAt: DateTime.UtcNow, score: 2);
+        await Db.SaveChangesAsync();
+
+        var other = await _svc.GetUserAttemptHistoryAsync("other-user");
+
+        other.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetUserAttemptHistoryAsync_NoAttempts_ReturnsEmpty()
+    {
+        await DomainTestSeeder.SeedAsync(Db);
+
+        var history = await _svc.GetUserAttemptHistoryAsync("nobody");
+
+        history.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(10, 10, "Excellent")]
     [InlineData(9, 10, "Excellent")]
@@ -157,5 +202,20 @@ public class TrainingServiceTests : DomainTestBase
     {
         var vm = new TrainingResultViewModel { Score = score, TotalQuestions = total };
         vm.Grade.Should().Be(expectedGrade);
+    }
+
+    private TrainingAttempt AddAttempt(int trainingId, string userId, DateTime? completedAt, int score)
+    {
+        var attempt = new TrainingAttempt
+        {
+            TrainingId = trainingId,
+            UserId = userId,
+            StartedAt = DateTime.UtcNow.AddHours(-3),
+            CompletedAt = completedAt,
+            Score = score,
+            TotalQuestions = 2
+        };
+        Db.TrainingAttempts.Add(attempt);
+        return attempt;
     }
 }
