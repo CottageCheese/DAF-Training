@@ -76,3 +76,13 @@ test.describe('MVC admin pages', () => {
     await checkPageA11y(page, testInfo);
   });
 });
+
+test.describe('MVC admin anonymous pages', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('login', async ({ page }, testInfo) => {
+    await page.goto('/Account/Login');
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
+});
