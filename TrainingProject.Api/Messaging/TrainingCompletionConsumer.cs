@@ -1,16 +1,11 @@
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
-using Microsoft.EntityFrameworkCore;
 using TrainingProject.Contracts;
-using TrainingProject.Domain.Data;
-using TrainingProject.Domain.Models.Domain;
 
 namespace TrainingProject.Api.Messaging;
 
 public sealed class TrainingCompletionConsumer : BackgroundService
 {
-    private const int DefaultPassingScorePercent = 70;
-
     private readonly ILogger<TrainingCompletionConsumer> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ServiceBusProcessor _processor;
@@ -41,43 +36,14 @@ public sealed class TrainingCompletionConsumer : BackgroundService
     private async Task HandleMessageAsync(ProcessMessageEventArgs args)
     {
         var evt = JsonSerializer.Deserialize<TrainingAttemptCompletedEvent>(args.Message.Body)!;
-
-        var pct = evt.TotalQuestions > 0 ? (double)evt.Score / evt.TotalQuestions * 100 : 0;
-
-        _logger.LogInformation(
-            "RESULT NOTIFICATION [stub] — '{User}' completed '{Training}': {Score}/{Total} ({Pct:F1}%)",
-            evt.UserDisplayName, evt.TrainingTitle, evt.Score, evt.TotalQuestions, pct);
+        var ct = args.CancellationToken;
 
         try
         {
             using var scope = _scopeFactory.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            var passingThreshold = await db.Trainings
-                .Where(q => q.Id == evt.TrainingId)
-                .Select(q => q.PassingScorePercent)
-                .FirstOrDefaultAsync(args.CancellationToken)
-                ?? DefaultPassingScorePercent;
-
-            var audit = new TrainingAuditLog
-            {
-                AttemptId = evt.AttemptId,
-                TrainingId = evt.TrainingId,
-                TrainingTitle = evt.TrainingTitle,
-                UserId = evt.UserId,
-                UserDisplayName = evt.UserDisplayName,
-                Score = evt.Score,
-                TotalQuestions = evt.TotalQuestions,
-                Percentage = pct,
-                Passed = pct >= passingThreshold,
-                CompletedAt = evt.CompletedAt,
-                RecordedAt = DateTime.UtcNow
-            };
-
-            db.TrainingAuditLogs.Add(audit);
-            await db.SaveChangesAsync(args.CancellationToken);
-
-            await args.CompleteMessageAsync(args.Message);
+            var processor = scope.ServiceProvider.GetRequiredService<TrainingCompletionProcessor>();
+            await processor.ProcessAsync(evt, ct);
+            await args.CompleteMessageAsync(args.Message, ct);
         }
         catch (Exception ex)
         {

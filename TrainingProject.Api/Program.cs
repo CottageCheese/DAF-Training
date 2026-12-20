@@ -135,6 +135,7 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnection))
 {
     builder.Services.AddSingleton(new ServiceBusClient(serviceBusConnection));
     builder.Services.AddSingleton<ITrainingEventPublisher, ServiceBusTrainingEventPublisher>();
+    builder.Services.AddScoped<TrainingCompletionProcessor>();
     builder.Services.AddHostedService<TrainingCompletionConsumer>();
 
     // Blob storage for certificates. Azurite fallback when no connection string is configured.

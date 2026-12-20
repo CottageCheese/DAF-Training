@@ -1,0 +1,58 @@
+using Microsoft.EntityFrameworkCore;
+using TrainingProject.Contracts;
+using TrainingProject.Domain.Data;
+using TrainingProject.Domain.Models.Domain;
+
+namespace TrainingProject.Api.Messaging;
+
+public sealed class TrainingCompletionProcessor
+{
+    private const int DefaultPassingScorePercent = 70;
+
+    private readonly ApplicationDbContext _db;
+    private readonly ILogger<TrainingCompletionProcessor> _logger;
+
+    public TrainingCompletionProcessor(
+        ApplicationDbContext db,
+        ILogger<TrainingCompletionProcessor> logger)
+    {
+        _db = db;
+        _logger = logger;
+    }
+
+    public async Task<TrainingAuditLog> ProcessAsync(
+        TrainingAttemptCompletedEvent evt, CancellationToken ct = default)
+    {
+        var pct = evt.TotalQuestions > 0 ? (double)evt.Score / evt.TotalQuestions * 100 : 0;
+
+        _logger.LogInformation(
+            "RESULT NOTIFICATION — '{User}' completed '{Training}': {Score}/{Total} ({Pct:F1}%)",
+            evt.UserDisplayName, evt.TrainingTitle, evt.Score, evt.TotalQuestions, pct);
+
+        var passingThreshold = await _db.Trainings
+            .Where(q => q.Id == evt.TrainingId)
+            .Select(q => q.PassingScorePercent)
+            .FirstOrDefaultAsync(ct)
+            ?? DefaultPassingScorePercent;
+
+        var audit = new TrainingAuditLog
+        {
+            AttemptId = evt.AttemptId,
+            TrainingId = evt.TrainingId,
+            TrainingTitle = evt.TrainingTitle,
+            UserId = evt.UserId,
+            UserDisplayName = evt.UserDisplayName,
+            Score = evt.Score,
+            TotalQuestions = evt.TotalQuestions,
+            Percentage = pct,
+            Passed = pct >= passingThreshold,
+            CompletedAt = evt.CompletedAt,
+            RecordedAt = DateTime.UtcNow
+        };
+
+        _db.TrainingAuditLogs.Add(audit);
+        await _db.SaveChangesAsync(ct);
+
+        return audit;
+    }
+}
