@@ -15,6 +15,10 @@ permissions:
 
 jobs:
   accessibility:
+    # Skip on Dependabot PRs: secrets aren't available in that context, so the job
+    # can't authenticate against the API and would always fail. CI still runs it
+    # on the main-branch push after merge.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

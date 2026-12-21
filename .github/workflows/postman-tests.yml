@@ -16,6 +16,9 @@ permissions:
 
 jobs:
   postman-tests:
+    # Skip on Dependabot PRs: secrets aren't available in that context, so the
+    # API can't start with real admin credentials. CI still runs it on main push.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
