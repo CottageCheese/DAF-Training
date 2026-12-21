@@ -10,6 +10,8 @@ paths = [
   '''(^|/)tests/playwright/\.env\.example$''',
   '''(^|/)TrainingProject\.(Domain|Api|Tests\.Integration)\.Tests/''',
   '''(^|/)docs/''',
+  # Historical pre-rename path (QuizProject -> TrainingProject); dev JWT placeholder only.
+  '''(^|/)QuizProject\.Api/appsettings\.json$''',
 ]
 regexes = [
   '''REPLACE_ME_VIA_USER_SECRETS_OR_ENV_MIN_32_CHARS''',
