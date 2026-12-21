@@ -1,0 +1,59 @@
+name: SBOM (CycloneDX)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sbom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install CycloneDX .NET tool
+        run: dotnet tool install --global CycloneDX
+
+      - name: Generate .NET SBOM
+        run: |
+          mkdir -p sbom
+          dotnet CycloneDX TrainingProject.sln \
+            --output sbom \
+            --filename dotnet-sbom.json \
+            --json
+
+      - name: Install Angular dependencies
+        working-directory: training-angular
+        run: npm ci
+
+      - name: Generate Angular SBOM
+        working-directory: training-angular
+        run: npx --yes @cyclonedx/cyclonedx-npm --output-file ../sbom/angular-sbom.json --output-format JSON
+
+      - name: Upload SBOM artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-cyclonedx
+          path: sbom/
+          retention-days: 90
