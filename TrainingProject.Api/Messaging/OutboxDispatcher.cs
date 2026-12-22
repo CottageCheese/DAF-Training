@@ -70,6 +70,9 @@ public sealed class OutboxDispatchJob(
             {
                 row.Attempts++;
                 row.LastError = ex.Message;
+                // Release the lease so another dispatcher (or the next poll) retries immediately
+                // instead of waiting for the 30s lease to expire.
+                row.ClaimedUntil = null;
                 logger.LogWarning(ex, "Outbox row {Id} failed (attempts={Attempts}/{Max})",
                     row.Id, row.Attempts, MaxAttempts);
             }
