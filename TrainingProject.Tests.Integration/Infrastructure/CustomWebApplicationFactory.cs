@@ -15,8 +15,15 @@ namespace TrainingProject.Tests.Integration.Infrastructure;
 /// </summary>
 public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly SqliteConnection _connection =
-        new($"Data Source=TrainingTestDb_{Guid.NewGuid():N};Mode=Memory;Cache=Shared");
+    private readonly string _connectionString =
+        $"Data Source=TrainingTestDb_{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+
+    private readonly SqliteConnection _connection;
+
+    public CustomWebApplicationFactory()
+    {
+        _connection = new SqliteConnection(_connectionString);
+    }
 
     public TestSeedContext Seed { get; private set; } = default!;
 
@@ -61,10 +68,8 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
                  || d.ServiceType == typeof(DbContextOptions))).ToList();
             foreach (var d in efDescriptors) services.Remove(d);
 
-            services.AddSingleton(_connection);
-
             services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlite(_connection));
+                options.UseSqlite(_connectionString));
         });
 
         builder.UseEnvironment("Testing");
