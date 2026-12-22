@@ -210,10 +210,10 @@ public class TrainingService(
         foreach (var selection in submission.Selections)
         {
             var question = questionList.FirstOrDefault(q => q.Id == selection.QuestionId);
-            if (question is null) continue;
-
-            var selectedAnswer = question.Answers.FirstOrDefault(a => a.Id == selection.SelectedAnswerId);
-            if (selectedAnswer is null) continue;
+            var selectedAnswer = question?.Answers.FirstOrDefault(a => a.Id == selection.SelectedAnswerId);
+            if (question is null || selectedAnswer is null)
+                throw new DomainValidationException(
+                    "This training was modified while you were taking it. Please restart the attempt.");
 
             var isCorrect = selectedAnswer.IsCorrect;
             if (isCorrect) score++;
@@ -228,8 +228,21 @@ public class TrainingService(
         }
 
         var completedAt = DateTime.UtcNow;
-        var claimed = await db.TrainingAttempts
-            .Where(a => a.Id == attempt.Id && a.UserId == userId && a.CompletedAt == null)
+        var singleCompletionMode =
+            attempt.Training.Mode is TrainingMode.Competitive or TrainingMode.Survey;
+        var trainingId = attempt.TrainingId;
+
+        var claimQuery = db.TrainingAttempts
+            .Where(a => a.Id == attempt.Id && a.UserId == userId && a.CompletedAt == null);
+        if (singleCompletionMode)
+        {
+            claimQuery = claimQuery.Where(a => !db.TrainingAttempts
+                .Any(other => other.UserId == userId
+                              && other.TrainingId == trainingId
+                              && other.CompletedAt != null));
+        }
+
+        var claimed = await claimQuery
             .ExecuteUpdateAsync(s => s
                 .SetProperty(a => a.Score, score)
                 .SetProperty(a => a.CompletedAt, completedAt), ct);
@@ -255,7 +268,25 @@ public class TrainingService(
         };
         await outbox.EnqueueAsync(nameof(TrainingAttemptCompletedEvent), evt, ct);
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Admin edited the question's answers between our load and our persist, so the
+            // selected answer IDs no longer exist (FK violation). Release the atomic claim
+            // so the user can restart the attempt.
+            logger.LogWarning(ex,
+                "Attempt {AttemptId} persist failed — releasing claim for retry", attempt.Id);
+            await db.TrainingAttempts
+                .Where(a => a.Id == attempt.Id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(a => a.Score, 0)
+                    .SetProperty(a => a.CompletedAt, (DateTime?)null), ct);
+            throw new DomainValidationException(
+                "This training was modified while you were taking it. Please restart the attempt.");
+        }
 
         return await BuildResultViewModelAsync(attempt.Id, ct);
     }
