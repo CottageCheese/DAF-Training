@@ -9,4 +9,6 @@ public class OutboxMessage
     public DateTime? ProcessedAt { get; set; }
     public int Attempts { get; set; }
     public string? LastError { get; set; }
+    public Guid? ClaimedBy { get; set; }
+    public DateTime? ClaimedUntil { get; set; }
 }

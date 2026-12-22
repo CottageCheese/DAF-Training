@@ -101,6 +101,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.Property(o => o.Payload).IsRequired();
             e.Property(o => o.LastError).HasMaxLength(2000);
             e.HasIndex(o => new { o.ProcessedAt, o.CreatedAt });
+            e.HasIndex(o => new { o.ClaimedBy, o.ProcessedAt });
+            e.HasIndex(o => o.ClaimedUntil);
         });
 
         builder.Entity<RefreshToken>(e =>

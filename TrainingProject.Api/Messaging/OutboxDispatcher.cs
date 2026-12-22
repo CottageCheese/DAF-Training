@@ -16,6 +16,9 @@ public sealed class OutboxDispatchJob(
 {
     public const int BatchSize = 20;
     public const int MaxAttempts = 10;
+    public static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(30);
+
+    private readonly Guid _instanceId = Guid.NewGuid();
 
     public async Task<int> DispatchPendingAsync(CancellationToken ct)
     {
@@ -23,10 +26,26 @@ public sealed class OutboxDispatchJob(
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var publisher = scope.ServiceProvider.GetRequiredService<ITrainingEventPublisher>();
 
-        var batch = await db.OutboxMessages
-            .Where(m => m.ProcessedAt == null && m.Attempts < MaxAttempts)
+        var now = DateTime.UtcNow;
+        var leaseUntil = now + LeaseDuration;
+
+        var claimed = await db.OutboxMessages
+            .Where(m => m.ProcessedAt == null
+                        && m.Attempts < MaxAttempts
+                        && (m.ClaimedUntil == null || m.ClaimedUntil < now))
             .OrderBy(m => m.CreatedAt)
             .Take(BatchSize)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.ClaimedBy, _instanceId)
+                .SetProperty(m => m.ClaimedUntil, leaseUntil), ct);
+
+        if (claimed == 0) return 0;
+
+        var batch = await db.OutboxMessages
+            .Where(m => m.ClaimedBy == _instanceId
+                        && m.ClaimedUntil == leaseUntil
+                        && m.ProcessedAt == null)
+            .OrderBy(m => m.CreatedAt)
             .ToListAsync(ct);
 
         foreach (var row in batch)
