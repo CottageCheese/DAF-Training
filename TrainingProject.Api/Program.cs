@@ -146,6 +146,8 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnection))
     };
     builder.Services.AddSingleton(new ServiceBusClient(serviceBusConnection, serviceBusOptions));
     builder.Services.AddSingleton<ITrainingEventPublisher, ServiceBusTrainingEventPublisher>();
+    builder.Services.AddScoped<IOutbox, DbOutbox>();
+    builder.Services.AddHostedService<OutboxDispatcher>();
     builder.Services.AddScoped<TrainingCompletionProcessor>();
     builder.Services.AddHostedService<TrainingCompletionConsumer>();
 
@@ -170,6 +172,7 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnection))
 else
 {
     builder.Services.AddSingleton<ITrainingEventPublisher, NullTrainingEventPublisher>();
+    builder.Services.AddScoped<IOutbox, NullOutbox>();
 }
 
 // Health checks

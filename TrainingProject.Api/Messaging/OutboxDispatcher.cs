@@ -1,0 +1,82 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using TrainingProject.Contracts;
+using TrainingProject.Domain.Data;
+
+namespace TrainingProject.Api.Messaging;
+
+public sealed class OutboxDispatcher(
+    IServiceProvider services,
+    ILogger<OutboxDispatcher> logger) : BackgroundService
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+    private const int BatchSize = 20;
+    private const int MaxAttempts = 10;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        logger.LogInformation("OutboxDispatcher started (poll={PollSeconds}s, batch={BatchSize}, maxAttempts={MaxAttempts})",
+            PollInterval.TotalSeconds, BatchSize, MaxAttempts);
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                var processed = await DrainBatchAsync(stoppingToken);
+                if (processed == 0)
+                    await Task.Delay(PollInterval, stoppingToken);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "OutboxDispatcher batch failed");
+                await Task.Delay(PollInterval, stoppingToken);
+            }
+        }
+    }
+
+    private async Task<int> DrainBatchAsync(CancellationToken ct)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var publisher = scope.ServiceProvider.GetRequiredService<ITrainingEventPublisher>();
+
+        var batch = await db.OutboxMessages
+            .Where(m => m.ProcessedAt == null && m.Attempts < MaxAttempts)
+            .OrderBy(m => m.CreatedAt)
+            .Take(BatchSize)
+            .ToListAsync(ct);
+
+        foreach (var row in batch)
+        {
+            try
+            {
+                switch (row.EventType)
+                {
+                    case nameof(TrainingAttemptCompletedEvent):
+                        var evt = JsonSerializer.Deserialize<TrainingAttemptCompletedEvent>(row.Payload)
+                                  ?? throw new InvalidOperationException("Outbox payload deserialized to null");
+                        await publisher.PublishTrainingAttemptCompletedAsync(evt, ct);
+                        break;
+                    default:
+                        throw new InvalidOperationException($"Unknown outbox event type: {row.EventType}");
+                }
+
+                row.ProcessedAt = DateTime.UtcNow;
+                row.LastError = null;
+            }
+            catch (Exception ex)
+            {
+                row.Attempts++;
+                row.LastError = ex.Message;
+                logger.LogWarning(ex, "Outbox row {Id} failed (attempts={Attempts}/{Max})",
+                    row.Id, row.Attempts, MaxAttempts);
+            }
+        }
+
+        if (batch.Count > 0)
+            await db.SaveChangesAsync(ct);
+
+        return batch.Count;
+    }
+}

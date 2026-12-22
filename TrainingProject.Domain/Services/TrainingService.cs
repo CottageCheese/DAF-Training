@@ -13,7 +13,7 @@ public class TrainingService(
     ApplicationDbContext db,
     IDistributedCache cache,
     ILogger<TrainingService> logger,
-    ITrainingEventPublisher publisher) : ITrainingService
+    IOutbox outbox) : ITrainingService
 {
     public const string ActiveTrainingsCacheKey = "trainings:active";
 
@@ -241,28 +241,21 @@ public class TrainingService(
         logger.LogDebug("Attempt {AttemptId} submitted: score {Score}/{Total}", attempt.Id, score,
             attempt.TotalQuestions);
         db.AddRange(attemptAnswerList);
-        await db.SaveChangesAsync(ct);
 
-        try
+        var evt = new TrainingAttemptCompletedEvent
         {
-            var evt = new TrainingAttemptCompletedEvent
-            {
-                AttemptId = attempt.Id,
-                TrainingId = attempt.TrainingId,
-                TrainingTitle = attempt.Training.Title,
-                UserId = attempt.UserId,
-                UserDisplayName = attempt.User.DisplayName,
-                Score = attempt.Score,
-                TotalQuestions = attempt.TotalQuestions,
-                CompletedAt = attempt.CompletedAt!.Value
-            };
-            await publisher.PublishTrainingAttemptCompletedAsync(evt, ct);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to publish {Event} for attempt {AttemptId}",
-                nameof(TrainingAttemptCompletedEvent), attempt.Id);
-        }
+            AttemptId = attempt.Id,
+            TrainingId = attempt.TrainingId,
+            TrainingTitle = attempt.Training.Title,
+            UserId = attempt.UserId,
+            UserDisplayName = attempt.User.DisplayName,
+            Score = attempt.Score,
+            TotalQuestions = attempt.TotalQuestions,
+            CompletedAt = attempt.CompletedAt!.Value
+        };
+        await outbox.EnqueueAsync(nameof(TrainingAttemptCompletedEvent), evt, ct);
+
+        await db.SaveChangesAsync(ct);
 
         return await BuildResultViewModelAsync(attempt.Id, ct);
     }

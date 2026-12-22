@@ -15,6 +15,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<TrainingAuditLog> TrainingAuditLogs => Set<TrainingAuditLog>();
     public DbSet<IssuedCertificate> IssuedCertificates => Set<IssuedCertificate>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -92,6 +93,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.Property(c => c.BlobUri).HasMaxLength(2048).IsRequired();
             e.HasIndex(c => c.AttemptId).IsUnique();
             e.HasIndex(c => c.SerialNumber).IsUnique();
+        });
+
+        builder.Entity<OutboxMessage>(e =>
+        {
+            e.Property(o => o.EventType).HasMaxLength(100).IsRequired();
+            e.Property(o => o.Payload).IsRequired();
+            e.Property(o => o.LastError).HasMaxLength(2000);
+            e.HasIndex(o => new { o.ProcessedAt, o.CreatedAt });
         });
 
         builder.Entity<RefreshToken>(e =>

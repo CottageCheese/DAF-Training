@@ -12,7 +12,7 @@ public class TrainingServiceTests : DomainTestBase
 
     public TrainingServiceTests()
     {
-        _svc = new TrainingService(Db, Cache, NullLogger<TrainingService>.Instance, new NullTrainingEventPublisher());
+        _svc = new TrainingService(Db, Cache, NullLogger<TrainingService>.Instance, new NullOutbox());
     }
 
     [Fact]

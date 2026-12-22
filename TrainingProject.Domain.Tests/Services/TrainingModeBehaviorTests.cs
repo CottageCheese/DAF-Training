@@ -451,7 +451,7 @@ public class TrainingModeBehaviorTests : DomainTestBase
     }
 
     private TrainingService NewTrainingService() =>
-        new(Db, Cache, NullLogger<TrainingService>.Instance, new NullTrainingEventPublisher());
+        new(Db, Cache, NullLogger<TrainingService>.Instance, new NullOutbox());
 
     private static TrainingAttempt CompletedAttempt(string userId, int trainingId, int score, int total) => new()
     {
