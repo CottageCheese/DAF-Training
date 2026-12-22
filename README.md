@@ -69,6 +69,7 @@ Tests run against SQLite in-memory.
 ## Further Reading
 
 - [CLAUDE.md](CLAUDE.md) — architecture, patterns, feature-add workflow
+- [docs/azure-deployment.md](docs/azure-deployment.md) — manually triggered Azure deployment setup
 - [docs/redis-caching.md](docs/redis-caching.md) — optional Redis cache
 - [docs/service-bus.md](docs/service-bus.md) — optional Azure Service Bus
 - [docs/tests/overview.md](docs/tests/overview.md) — test suite guide
