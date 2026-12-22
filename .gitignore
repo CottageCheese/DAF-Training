@@ -46,3 +46,9 @@ Thumbs.db
 .agents/
 skills-lock.json
 C--Git-DAF-*/
+
+# Locally downloaded CI artifacts (SBOMs, etc.)
+sbom-download/
+
+# Test runner output
+TestResults/
