@@ -133,7 +133,18 @@ else
 var serviceBusConnection = builder.Configuration.GetConnectionString("ServiceBus");
 if (!string.IsNullOrWhiteSpace(serviceBusConnection))
 {
-    builder.Services.AddSingleton(new ServiceBusClient(serviceBusConnection));
+    var serviceBusOptions = new ServiceBusClientOptions
+    {
+        RetryOptions =
+        {
+            Mode = ServiceBusRetryMode.Exponential,
+            MaxRetries = 5,
+            Delay = TimeSpan.FromMilliseconds(200),
+            MaxDelay = TimeSpan.FromSeconds(10),
+            TryTimeout = TimeSpan.FromSeconds(30)
+        }
+    };
+    builder.Services.AddSingleton(new ServiceBusClient(serviceBusConnection, serviceBusOptions));
     builder.Services.AddSingleton<ITrainingEventPublisher, ServiceBusTrainingEventPublisher>();
     builder.Services.AddScoped<TrainingCompletionProcessor>();
     builder.Services.AddHostedService<TrainingCompletionConsumer>();
