@@ -7,7 +7,10 @@
         "Topics": [
           {
             "Name": "training-events",
-            "Properties": {},
+            "Properties": {
+              "RequiresDuplicateDetection": true,
+              "DuplicateDetectionHistoryTimeWindow": "PT5M"
+            },
             "Subscriptions": [
               { "Name": "training-result-notification", "Properties": {} },
               { "Name": "training-certificate", "Properties": {} }

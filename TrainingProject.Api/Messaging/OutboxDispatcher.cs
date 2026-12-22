@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Azure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
 using TrainingProject.Contracts;
 using TrainingProject.Domain.Data;
@@ -68,13 +69,18 @@ public sealed class OutboxDispatchJob(
             }
             catch (Exception ex)
             {
-                row.Attempts++;
+                // Transient Service Bus faults (throttling, transient connectivity) must not
+                // burn an attempt — a sustained outage would otherwise poison every row in
+                // the backlog after MaxAttempts polls.
+                var isTransient = ex is ServiceBusException { IsTransient: true };
+                if (!isTransient) row.Attempts++;
                 row.LastError = ex.Message;
                 // Release the lease so another dispatcher (or the next poll) retries immediately
                 // instead of waiting for the 30s lease to expire.
                 row.ClaimedUntil = null;
-                logger.LogWarning(ex, "Outbox row {Id} failed (attempts={Attempts}/{Max})",
-                    row.Id, row.Attempts, MaxAttempts);
+                logger.LogWarning(ex,
+                    "Outbox row {Id} failed (attempts={Attempts}/{Max}, transient={Transient})",
+                    row.Id, row.Attempts, MaxAttempts, isTransient);
             }
         }
 

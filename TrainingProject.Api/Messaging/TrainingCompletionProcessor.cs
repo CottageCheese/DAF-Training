@@ -51,8 +51,20 @@ public sealed class TrainingCompletionProcessor
         };
 
         _db.TrainingAuditLogs.Add(audit);
-        await _db.SaveChangesAsync(ct);
-
-        return audit;
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            return audit;
+        }
+        catch (DbUpdateException)
+        {
+            var existing = await _db.TrainingAuditLogs.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.AttemptId == evt.AttemptId, ct);
+            if (existing is null) throw;
+            _logger.LogInformation(
+                "Audit log for attempt {AttemptId} already recorded; treating redelivery as success",
+                evt.AttemptId);
+            return existing;
+        }
     }
 }

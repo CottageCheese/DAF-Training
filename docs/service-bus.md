@@ -99,7 +99,8 @@ Create the required resources:
 
 ```bash
 az servicebus namespace create --name daf-training-sb --resource-group <rg> --sku Standard
-az servicebus topic create --name training-events --namespace-name daf-training-sb --resource-group <rg>
+az servicebus topic create --name training-events --namespace-name daf-training-sb --resource-group <rg> \
+    --enable-duplicate-detection true --duplicate-detection-history-time-window PT5M
 az servicebus topic subscription create --name training-result-notification --topic-name training-events --namespace-name daf-training-sb --resource-group <rg>
 ```
 

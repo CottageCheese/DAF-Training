@@ -83,6 +83,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        builder.Entity<TrainingAuditLog>(e =>
+        {
+            e.Property(a => a.TrainingTitle).HasMaxLength(200).IsRequired();
+            e.Property(a => a.UserId).HasMaxLength(450).IsRequired();
+            e.Property(a => a.UserDisplayName).HasMaxLength(50).IsRequired();
+            e.HasIndex(a => a.AttemptId).IsUnique();
+        });
+
         builder.Entity<IssuedCertificate>(e =>
         {
             e.Property(c => c.TrainingTitle).HasMaxLength(200).IsRequired();
