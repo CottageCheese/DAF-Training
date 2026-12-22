@@ -1,3 +1,4 @@
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
@@ -40,7 +41,7 @@ public sealed class MailKitSmtpEmailSender : IEmailSender
         await client.ConnectAsync(_options.Host, _options.Port, socketOption, ct);
         if (!string.IsNullOrWhiteSpace(_options.Username))
             await client.AuthenticateAsync(_options.Username, _options.Password ?? string.Empty, ct);
-        await client.SendAsync(message, ct);
+        await client.SendAsync(new SendRequest(message), ct);
         await client.DisconnectAsync(true, ct);
 
         _logger.LogInformation("Sent certificate email to {ToEmail} via {Host}:{Port}",
