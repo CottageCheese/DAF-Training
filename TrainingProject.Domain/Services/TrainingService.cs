@@ -189,6 +189,7 @@ public class TrainingService(
         CancellationToken ct = default)
     {
         var attempt = await db.TrainingAttempts
+            .AsNoTracking()
             .Where(a => a.Id == submission.AttemptId && a.UserId == userId && a.CompletedAt == null)
             .Include(a => a.Training)
             .Include(a => a.User)
@@ -226,8 +227,17 @@ public class TrainingService(
             });
         }
 
+        var completedAt = DateTime.UtcNow;
+        var claimed = await db.TrainingAttempts
+            .Where(a => a.Id == attempt.Id && a.UserId == userId && a.CompletedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.Score, score)
+                .SetProperty(a => a.CompletedAt, completedAt), ct);
+
+        if (claimed == 0) return null;
+
         attempt.Score = score;
-        attempt.CompletedAt = DateTime.UtcNow;
+        attempt.CompletedAt = completedAt;
         logger.LogDebug("Attempt {AttemptId} submitted: score {Score}/{Total}", attempt.Id, score,
             attempt.TotalQuestions);
         db.AddRange(attemptAnswerList);
