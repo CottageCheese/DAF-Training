@@ -5,37 +5,19 @@ using TrainingProject.Domain.Data;
 
 namespace TrainingProject.Api.Messaging;
 
-public sealed class OutboxDispatcher(
-    IServiceProvider services,
-    ILogger<OutboxDispatcher> logger) : BackgroundService
+public interface IOutboxDispatchJob
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
-    private const int BatchSize = 20;
-    private const int MaxAttempts = 10;
+    Task<int> DispatchPendingAsync(CancellationToken ct);
+}
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        logger.LogInformation("OutboxDispatcher started (poll={PollSeconds}s, batch={BatchSize}, maxAttempts={MaxAttempts})",
-            PollInterval.TotalSeconds, BatchSize, MaxAttempts);
+public sealed class OutboxDispatchJob(
+    IServiceProvider services,
+    ILogger<OutboxDispatchJob> logger) : IOutboxDispatchJob
+{
+    public const int BatchSize = 20;
+    public const int MaxAttempts = 10;
 
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                var processed = await DrainBatchAsync(stoppingToken);
-                if (processed == 0)
-                    await Task.Delay(PollInterval, stoppingToken);
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "OutboxDispatcher batch failed");
-                await Task.Delay(PollInterval, stoppingToken);
-            }
-        }
-    }
-
-    private async Task<int> DrainBatchAsync(CancellationToken ct)
+    public async Task<int> DispatchPendingAsync(CancellationToken ct)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -78,5 +60,34 @@ public sealed class OutboxDispatcher(
             await db.SaveChangesAsync(ct);
 
         return batch.Count;
+    }
+}
+
+public sealed class OutboxDispatcher(
+    IOutboxDispatchJob job,
+    ILogger<OutboxDispatcher> logger) : BackgroundService
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        logger.LogInformation("OutboxDispatcher started (poll={PollSeconds}s, batch={BatchSize}, maxAttempts={MaxAttempts})",
+            PollInterval.TotalSeconds, OutboxDispatchJob.BatchSize, OutboxDispatchJob.MaxAttempts);
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                var processed = await job.DispatchPendingAsync(stoppingToken);
+                if (processed == 0)
+                    await Task.Delay(PollInterval, stoppingToken);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "OutboxDispatcher batch failed");
+                await Task.Delay(PollInterval, stoppingToken);
+            }
+        }
     }
 }

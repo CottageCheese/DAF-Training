@@ -147,6 +147,7 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnection))
     builder.Services.AddSingleton(new ServiceBusClient(serviceBusConnection, serviceBusOptions));
     builder.Services.AddSingleton<ITrainingEventPublisher, ServiceBusTrainingEventPublisher>();
     builder.Services.AddScoped<IOutbox, DbOutbox>();
+    builder.Services.AddSingleton<IOutboxDispatchJob, OutboxDispatchJob>();
     builder.Services.AddHostedService<OutboxDispatcher>();
     builder.Services.AddScoped<TrainingCompletionProcessor>();
     builder.Services.AddHostedService<TrainingCompletionConsumer>();
