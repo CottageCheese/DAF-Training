@@ -76,6 +76,30 @@ public class OutboxCleanupJobTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Purge_DeletesDiscardedRows()
+    {
+        // Admin-discarded rows have ProcessedAt set + LastError prefixed "DISCARDED by admin";
+        // retention sweep must treat them like any other processed row.
+        var now = DateTime.UtcNow;
+        Db.OutboxMessages.Add(new OutboxMessage
+        {
+            EventType = nameof(TrainingAttemptCompletedEvent),
+            Payload = "{}",
+            CreatedAt = now.AddDays(-20),
+            ProcessedAt = now.AddDays(-14),
+            Attempts = OutboxDispatchJob.MaxAttempts,
+            LastError = "DISCARDED by admin: boom"
+        });
+        await Db.SaveChangesAsync();
+
+        var deleted = await CreateSut(retention: TimeSpan.FromDays(7))
+            .PurgeAsync(CancellationToken.None);
+
+        deleted.Should().Be(1);
+        Db.OutboxMessages.AsNoTracking().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Purge_EmptyTable_ReturnsZero()
     {
         var deleted = await CreateSut().PurgeAsync(CancellationToken.None);

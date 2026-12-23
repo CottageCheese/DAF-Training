@@ -218,7 +218,7 @@ Meter name: `TrainingProject.Api.Messaging` (version `1.0.0`). Counters emitted 
 | `outbox.rows.retried` | `{row}` | `event_type` | Admin-initiated resets via `POST /api/admin/messaging/outbox/{id}/retry`. A high `retried / poisoned` ratio means the same rows keep re-poisoning — the root cause is not fixed. |
 | `dlq.messages.replayed` | `{message}` | `subscription`, `mode` (`all`\|`one`) | DLQ messages resubmitted to the topic via admin replay |
 | `dlq.messages.replay_failed` | `{message}` | `subscription`, `mode` | Admin replay attempts that threw — message abandoned, stays in DLQ |
-| `outbox.rows.discarded` | `{row}` | `event_type` | Admin-initiated discards via `POST /api/admin/messaging/outbox/{id}/discard` — row marked processed with `LastError="DISCARDED by admin: …"` and never dispatched. Use when a poisoned payload is genuinely unrecoverable. |
+| `outbox.rows.discarded` | `{row}` | `event_type` | Admin-initiated discards via `POST /api/admin/messaging/outbox/{id}/discard` — row marked processed with `LastError="DISCARDED by admin: …"` and never dispatched. Use when a poisoned payload is genuinely unrecoverable. Discarded rows are swept by `OutboxCleanupJob` under the standard retention window (they set `ProcessedAt`, so no separate retention knob is needed). |
 
 ### OpenTelemetry pipeline
 
