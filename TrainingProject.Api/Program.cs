@@ -242,8 +242,17 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseRateLimiter();
 app.UseRouting();
+// UseRateLimiter must run after UseRouting so endpoint-attached
+// [EnableRateLimiting] metadata is visible when the limiter decides.
+// Disabled in the test host: integration tests make many logins per factory
+// and would otherwise exhaust the auth window. Tests that specifically
+// exercise rate limiting opt in via a factory subclass.
+if (!app.Environment.IsEnvironment("Testing")
+    || app.Configuration.GetValue("RateLimit:Enabled", false))
+{
+    app.UseRateLimiter();
+}
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();

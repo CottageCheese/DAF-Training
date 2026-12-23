@@ -191,12 +191,18 @@ public class AdminMessagingController(
                     await sender.SendMessageAsync(resend, ct);
                     await receiver.CompleteMessageAsync(msg, ct);
                     replayed++;
+                    OutboxDispatchJob.DlqReplayedCounter.Add(1,
+                        new KeyValuePair<string, object?>("subscription", subscription),
+                        new KeyValuePair<string, object?>("mode", "all"));
                 }
                 catch (Exception ex)
                 {
                     logger.LogError(ex, "Replay failed for {MessageId} in {Subscription}", msg.MessageId, subscription);
                     await receiver.AbandonMessageAsync(msg, cancellationToken: ct);
                     failed++;
+                    OutboxDispatchJob.DlqReplayFailedCounter.Add(1,
+                        new KeyValuePair<string, object?>("subscription", subscription),
+                        new KeyValuePair<string, object?>("mode", "all"));
                 }
             }
         }
@@ -256,12 +262,18 @@ public class AdminMessagingController(
                         await sender.SendMessageAsync(BuildReplayMessage(msg), ct);
                         await receiver.CompleteMessageAsync(msg, ct);
                         replayed++;
+                        OutboxDispatchJob.DlqReplayedCounter.Add(1,
+                            new KeyValuePair<string, object?>("subscription", subscription),
+                            new KeyValuePair<string, object?>("mode", "one"));
                     }
                     catch (Exception ex)
                     {
                         logger.LogError(ex, "Replay failed for seq={Seq} in {Subscription}", sequenceNumber, subscription);
                         await receiver.AbandonMessageAsync(msg, cancellationToken: ct);
                         failed++;
+                        OutboxDispatchJob.DlqReplayFailedCounter.Add(1,
+                            new KeyValuePair<string, object?>("subscription", subscription),
+                            new KeyValuePair<string, object?>("mode", "one"));
                     }
                     found = true;
 

@@ -13,7 +13,7 @@ namespace TrainingProject.Tests.Integration.Infrastructure;
 ///     Shared test host: SQL Server replaced with SQLite in-memory,
 ///     production SeedData bypassed, rate limiter disabled, test appsettings loaded.
 /// </summary>
-public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly string _connectionString =
         $"Data Source=TrainingTestDb_{Guid.NewGuid():N};Mode=Memory;Cache=Shared";

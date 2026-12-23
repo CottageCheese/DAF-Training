@@ -34,6 +34,12 @@ public sealed class OutboxDispatchJob(
     public static readonly Counter<long> RetriedCounter =
         Meter.CreateCounter<long>("outbox.rows.retried", unit: "{row}",
             description: "Admin-triggered resets of poisoned outbox rows (Attempts cleared back to 0).");
+    public static readonly Counter<long> DlqReplayedCounter =
+        Meter.CreateCounter<long>("dlq.messages.replayed", unit: "{message}",
+            description: "Dead-lettered messages resubmitted to the topic by an admin.");
+    public static readonly Counter<long> DlqReplayFailedCounter =
+        Meter.CreateCounter<long>("dlq.messages.replay_failed", unit: "{message}",
+            description: "Admin replay attempts that failed (message abandoned, stays in DLQ).");
 
     private readonly Guid _instanceId = Guid.NewGuid();
 
