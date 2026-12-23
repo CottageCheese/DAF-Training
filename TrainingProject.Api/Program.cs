@@ -239,10 +239,14 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    ResponseWriter = TrainingProject.Api.Infrastructure.HealthCheckResponseWriter.WriteJsonAsync
+});
 app.MapHealthChecks("/health/messaging", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
-    Predicate = r => r.Tags.Contains("messaging")
+    Predicate = r => r.Tags.Contains("messaging"),
+    ResponseWriter = TrainingProject.Api.Infrastructure.HealthCheckResponseWriter.WriteJsonAsync
 });
 
 app.Run();
