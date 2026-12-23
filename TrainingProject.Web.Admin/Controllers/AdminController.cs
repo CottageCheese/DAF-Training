@@ -156,6 +156,16 @@ public class AdminController(IAdminApiClient apiClient) : Controller
         if (page < 1) page = 1;
         var skip = (page - 1) * pageSize;
         var result = await apiClient.GetAdminActionAuditPageAsync(skip, pageSize);
+
+        // Clamp page down if request overshoots the actual total (e.g. ?page=99999).
+        var totalPages = result.Total == 0 ? 1 : (int)Math.Ceiling(result.Total / (double)pageSize);
+        if (page > totalPages)
+        {
+            page = totalPages;
+            skip = (page - 1) * pageSize;
+            result = await apiClient.GetAdminActionAuditPageAsync(skip, pageSize);
+        }
+
         ViewBag.Page = page;
         ViewBag.PageSize = pageSize;
         return View(result);
