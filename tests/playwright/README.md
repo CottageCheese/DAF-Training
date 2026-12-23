@@ -4,7 +4,7 @@ End-to-end accessibility tests for DAF-Training using [Playwright](https://playw
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 20+ (CI runs on Node 22)
 - All four apps running:
   - **API** — `https://localhost:7001` (or `http://localhost:7000`)
   - **MVC (public)** — `https://localhost:5001`
