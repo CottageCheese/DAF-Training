@@ -1,12 +1,13 @@
 # Test Overview
 
-Three test suites at different layers of the stack.
+Four test suites at different layers of the stack.
 
 | Suite | Project | Scope | Speed |
 |-------|---------|-------|-------|
 | Unit | `TrainingProject.Domain.Tests`, `TrainingProject.Api.Tests` | Services in isolation, SQLite in-memory | Fast |
 | Integration | `TrainingProject.Tests.Integration` | Full HTTP stack via WebApplicationFactory | Medium |
 | Postman/Newman | `tests/postman/` | E2E against a running API | Slow |
+| Playwright + axe | `tests/playwright/` | WCAG 2 AA scans across MVC + Angular | Slow |
 
 ## Quick Run
 
@@ -40,3 +41,4 @@ dotnet test TrainingProject.Tests.Integration
 - [Unit Tests](unit-tests.md) — Domain + API test structure, base classes, seeder
 - [Integration Tests](integration-tests.md) — WebApplicationFactory setup, test collections, seeded data
 - [Postman Tests](postman-tests.md) — Newman CLI, environment variables, CI setup
+- [Playwright a11y](../../tests/playwright/README.md) — axe-core scans, auth setup, project matrix
