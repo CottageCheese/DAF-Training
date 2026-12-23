@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import * as fs from 'fs';
 import { checkPageA11y } from '../../helpers/axe';
 import { MVC_ADMIN_STATE_PATH, TEST_DATA_PATH } from '../../config';
@@ -74,6 +74,42 @@ test.describe('MVC admin pages', () => {
     await page.goto('/Messaging/Dlq?subscription=training-result-notification');
     await page.waitForLoadState('networkidle');
     await checkPageA11y(page, testInfo);
+  });
+
+  test('messaging dlq without subscription redirects to health', async ({ page }) => {
+    await page.goto('/Messaging/Dlq');
+    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveURL(/\/Messaging\/Health$/);
+    await expect(page.getByRole('heading', { name: 'Messaging health' })).toBeVisible();
+  });
+
+  test('messaging dlq shows empty-state status when queue is empty', async ({ page }) => {
+    await page.goto('/Messaging/Dlq?subscription=training-result-notification');
+    await page.waitForLoadState('networkidle');
+    const empty = page.getByRole('status').filter({ hasText: 'No dead-lettered messages' });
+    const table = page.getByRole('table', { name: 'Dead-letter messages' });
+    const hasEmpty = await empty.count();
+    if (hasEmpty > 0) {
+      await expect(empty).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Replay all' })).toHaveCount(0);
+    } else {
+      await expect(table).toBeVisible();
+    }
+  });
+
+  test('messaging health pause/resume toggle', async ({ page }) => {
+    await page.goto('/Messaging/Health');
+    await page.waitForLoadState('networkidle');
+    const toggle = page.locator('#refresh-toggle');
+    await expect(toggle).toHaveText('Pause');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveText('Resume');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-refresh-countdown]')).toHaveText('paused');
+    await toggle.click();
+    await expect(toggle).toHaveText('Pause');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('access denied', async ({ page }, testInfo) => {
