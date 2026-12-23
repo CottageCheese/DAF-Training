@@ -76,6 +76,15 @@ builder.Services.AddRateLimiter(options =>
         limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
         limiterOptions.QueueLimit = 0;
     });
+    // DLQ replay is expensive (up to 60s wall-clock, 5000 msgs per call) and admin-only.
+    // Cap at 5 requests/min per admin to prevent accidental storm during incident response.
+    options.AddFixedWindowLimiter("dlq-replay", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 5;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiterOptions.QueueLimit = 0;
+    });
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 

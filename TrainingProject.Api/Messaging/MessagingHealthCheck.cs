@@ -18,7 +18,12 @@ public sealed class MessagingHealthCheck(
         var poisoned = await db.OutboxMessages
             .CountAsync(m => m.ProcessedAt == null
                              && m.Attempts >= OutboxDispatchJob.MaxAttempts, cancellationToken);
+        var retrying = await db.OutboxMessages
+            .CountAsync(m => m.ProcessedAt == null
+                             && m.Attempts > 0
+                             && m.Attempts < OutboxDispatchJob.MaxAttempts, cancellationToken);
         data["poisonedOutboxRows"] = poisoned;
+        data["retryingOutboxRows"] = retrying;
         data["serviceBusConfigured"] = adminClient is not null;
 
         if (adminClient is null)

@@ -20,8 +20,32 @@ public class MessagingHealthCheckTests : ApiTestBase
         var result = await sut.CheckHealthAsync(Context);
         result.Status.Should().Be(HealthStatus.Healthy);
         result.Data["poisonedOutboxRows"].Should().Be(0);
+        result.Data["retryingOutboxRows"].Should().Be(0);
         result.Data["serviceBusConfigured"].Should().Be(false);
     }
+
+    [Fact]
+    public async Task Healthy_ReportsRetryingCount_WhenServiceBusDisabled()
+    {
+        Db.OutboxMessages.Add(Retrying());
+        Db.OutboxMessages.Add(Retrying());
+        Db.OutboxMessages.Add(Poisoned()); // poisoned excluded from retrying count
+        await Db.SaveChangesAsync();
+
+        var sut = new MessagingHealthCheck(Db, adminClient: null);
+        var result = await sut.CheckHealthAsync(Context);
+        result.Data["retryingOutboxRows"].Should().Be(2);
+        result.Data["poisonedOutboxRows"].Should().Be(1);
+    }
+
+    private static OutboxMessage Retrying() => new()
+    {
+        EventType = nameof(TrainingAttemptCompletedEvent),
+        Payload = "{}",
+        CreatedAt = DateTime.UtcNow.AddMinutes(-5),
+        Attempts = 1,
+        LastError = "transient"
+    };
 
     [Fact]
     public async Task Healthy_ReportsPoisonedCount_WhenServiceBusDisabled()

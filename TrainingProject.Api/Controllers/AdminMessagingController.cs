@@ -4,6 +4,7 @@ using Azure.Messaging.ServiceBus.Administration;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using TrainingProject.Api.Messaging;
 using TrainingProject.Contracts;
@@ -145,7 +146,9 @@ public class AdminMessagingController(
     }
 
     [HttpPost("dlq/{subscription}/replay-all")]
+    [EnableRateLimiting("dlq-replay")]
     [ProducesResponseType(typeof(DlqReplayResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ReplayAllDlq(string subscription, CancellationToken ct)
     {
         if (!MessagingTopology.Subscriptions.Contains(subscription)) return NotFound();
@@ -205,7 +208,9 @@ public class AdminMessagingController(
     }
 
     [HttpPost("dlq/{subscription}/replay/{sequenceNumber:long}")]
+    [EnableRateLimiting("dlq-replay")]
     [ProducesResponseType(typeof(DlqReplayResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ReplayOne(string subscription, long sequenceNumber, CancellationToken ct)
     {
         if (!MessagingTopology.Subscriptions.Contains(subscription)) return NotFound();

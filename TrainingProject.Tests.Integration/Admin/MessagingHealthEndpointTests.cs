@@ -19,6 +19,7 @@ public class MessagingHealthEndpointTests(CustomWebApplicationFactory factory) :
         var messagingCheck = doc.RootElement.GetProperty("checks").EnumerateArray()
             .Single(c => c.GetProperty("name").GetString() == "messaging");
         messagingCheck.GetProperty("data").GetProperty("poisonedOutboxRows").GetInt32().Should().BeGreaterThanOrEqualTo(0);
+        messagingCheck.GetProperty("data").GetProperty("retryingOutboxRows").GetInt32().Should().BeGreaterThanOrEqualTo(0);
         messagingCheck.GetProperty("data").GetProperty("serviceBusConfigured").GetBoolean().Should().BeFalse();
     }
 

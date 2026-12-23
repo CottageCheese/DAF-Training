@@ -14,11 +14,12 @@
             <a asp-action="Health" class="btn btn-outline-secondary">Back to health</a>
             @if (Model.Count > 0)
             {
-                <form asp-action="ReplayAll" method="post" class="d-inline m-0"
-                      onsubmit="return confirm('Replay all dead-lettered messages for @subscription back to the topic?');">
+                <form asp-action="ReplayAll" method="post" class="d-inline m-0 js-replay-form"
+                      onsubmit="return confirm('Replay all dead-lettered messages for @subscription back to the topic? This can take up to 60 seconds.');">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="subscription" value="@subscription" />
-                    <button type="submit" class="btn btn-danger">Replay all</button>
+                    <button type="submit" class="btn btn-danger js-replay-btn"
+                            data-busy-label="Replaying… please wait">Replay all</button>
                 </form>
             }
         </div>
@@ -64,12 +65,13 @@
                         </td>
                         <td><pre class="cell-mono" style="max-width:40ch;white-space:pre-wrap;">@msg.BodyPreview</pre></td>
                         <td>
-                            <form asp-action="ReplayOne" method="post" class="d-inline m-0"
+                            <form asp-action="ReplayOne" method="post" class="d-inline m-0 js-replay-form"
                                   onsubmit="return confirm('Replay sequence @msg.SequenceNumber back to the topic?');">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="subscription" value="@subscription" />
                                 <input type="hidden" name="sequenceNumber" value="@msg.SequenceNumber" />
-                                <button type="submit" class="btn btn-sm btn-warning">Replay</button>
+                                <button type="submit" class="btn btn-sm btn-warning js-replay-btn"
+                                        data-busy-label="Replaying…">Replay</button>
                             </form>
                         </td>
                     </tr>
@@ -78,4 +80,32 @@
             </table>
         </div>
     }
+    <div id="replay-progress" role="status" aria-live="polite" hidden
+         style="margin-top:1rem;padding:0.75rem 1rem;border:1px solid var(--a-border,#ccc);border-radius:4px;display:flex;align-items:center;gap:0.75rem;">
+        <span aria-hidden="true"
+              style="display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>
+        <span class="sub">Replay in progress — this can take up to 60 seconds. Please don't navigate away.</span>
+    </div>
 </div>
+
+@section Scripts {
+    <style>@@keyframes spin{to{transform:rotate(360deg);}}@@media (prefers-reduced-motion: reduce){#replay-progress span[aria-hidden]{animation:none;}}</style>
+    <script>
+        (function () {
+            const progress = document.getElementById('replay-progress');
+            document.querySelectorAll('.js-replay-form').forEach(form => {
+                form.addEventListener('submit', (e) => {
+                    // onsubmit confirm() handler runs first; if it returned false the event is cancelled already.
+                    if (e.defaultPrevented) return;
+                    const btn = form.querySelector('.js-replay-btn');
+                    if (btn) {
+                        btn.disabled = true;
+                        const busy = btn.getAttribute('data-busy-label');
+                        if (busy) btn.textContent = busy;
+                    }
+                    if (progress) progress.hidden = false;
+                });
+            });
+        })();
+    </script>
+}
