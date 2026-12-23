@@ -173,7 +173,7 @@ Processed outbox rows are kept for operator visibility (replay stats, dispatch-l
 |------|------|------|
 | `Outbox:Cleanup:Retention` | `7.00:00:00` (7 days) | TimeSpan; rows with `ProcessedAt < now - Retention` are deleted |
 | `Outbox:Cleanup:Interval` | `01:00:00` (1 hour) | How often `OutboxCleanupHostedService` runs |
-| `Outbox:Cleanup:BatchSize` | `1000` | Max rows deleted per pass; prevents long transactions |
+| `Outbox:Cleanup:BatchSize` | `1000` | Max rows deleted per SQL statement; the host drains repeated batches each tick until the table is below retention, then sleeps `Interval`. Caps lock duration, not throughput. |
 
 Only processed rows are purged (`ProcessedAt != null`). Unprocessed and poisoned rows are never auto-deleted — they must be resolved via the admin retry endpoint. The job runs only when Service Bus is configured (same gate as the dispatcher).
 
@@ -185,7 +185,7 @@ Only processed rows are purged (`ProcessedAt != null`). Unprocessed and poisoned
 |------|------|------|
 | `AdminAudit:Cleanup:Retention` | `90.00:00:00` (90 days) | `OccurredAt < now - Retention` rows are deleted |
 | `AdminAudit:Cleanup:Interval` | `06:00:00` (6 hours) | How often `AdminAuditCleanupHostedService` runs |
-| `AdminAudit:Cleanup:BatchSize` | `1000` | Max rows deleted per pass |
+| `AdminAudit:Cleanup:BatchSize` | `1000` | Max rows deleted per SQL statement; host drains repeated batches each tick until the table is below retention. |
 
 ---
 
