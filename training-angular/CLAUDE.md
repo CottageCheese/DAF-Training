@@ -212,7 +212,7 @@ Defined in `app.routes.ts` and `features/training/training.routes.ts`.
 - `HttpClientTestingModule` + `HttpTestingController` for HTTP
 - Signal inputs set via `fixture.componentRef.setInput()`
 
-**No E2E tests** (no Cypress/Playwright configuration).
+**E2E / a11y:** Playwright + axe-core suite lives at `../tests/playwright/` (shared with the MVC hosts). Requires API 7000, Web 5001, Admin 5003, and Angular 4200 all running. See `tests/playwright/README.md`.
 
 ---
 
@@ -319,7 +319,7 @@ export class MyFeatureComponent {
 - **Production API URL** — set at deploy time by overwriting `public/assets/config.json`; fallback is `environment.apiBase` (dev URL) if fetch fails
 - **Dual API surface on services** — each service exposes both `_items$` (BehaviorSubject) and `items` (signal); only signals should be read in components
 - **Partial test coverage** — 13 spec files; core services/guards/interceptor covered, some feature components still bare
-- **No E2E tests** — no Cypress or Playwright setup
+- **No Angular-local E2E** — axe-core/Playwright a11y suite lives in the solution-level `tests/playwright/` and requires all four local servers up
 - **Route params via snapshot** — `TakeTrainingComponent` and `TrainingResultComponent` read `ActivatedRoute.snapshot.params` rather than using `withComponentInputBinding()`; means no live param updates
 - **No pagination** — history endpoint returns all records; could become a problem at scale
 - **No retry on training start failure** — `TrainingListComponent` sets `startingId` to `null` on error but does not offer a retry path
