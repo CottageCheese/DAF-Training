@@ -352,6 +352,37 @@ public class AdminMessagingController(
         return resend;
     }
 
+    [HttpPost("outbox/{id:int}/discard")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DiscardOutboxRow(int id, CancellationToken ct)
+    {
+        var row = await db.OutboxMessages.FirstOrDefaultAsync(m => m.Id == id, ct);
+        if (row is null) return NotFound();
+        if (row.ProcessedAt is not null) return BadRequest("Row already processed");
+        if (row.Attempts < OutboxDispatchJob.MaxAttempts)
+            return BadRequest("Row is not poisoned (attempts below max)");
+
+        var priorError = row.LastError;
+        row.ProcessedAt = DateTime.UtcNow;
+        row.LastError = $"DISCARDED by admin: {priorError}";
+        row.ClaimedBy = null;
+        row.ClaimedUntil = null;
+        await db.SaveChangesAsync(ct);
+
+        OutboxDispatchJob.DiscardedCounter.Add(1,
+            new KeyValuePair<string, object?>("event_type", row.EventType));
+        logger.LogWarning(
+            "Outbox row discarded: user={User} rowId={RowId} eventType={EventType} priorError={PriorError}",
+            User.Identity?.Name ?? "unknown", id, row.EventType, priorError);
+
+        await WriteAuditAsync("OutboxDiscard", $"row:{id}",
+            success: true,
+            notes: $"eventType={row.EventType} priorError={priorError}",
+            ct);
+
+        return NoContent();
+    }
+
     private async Task WriteAuditAsync(string action, string? target, bool success, string? notes, CancellationToken ct)
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? string.Empty;

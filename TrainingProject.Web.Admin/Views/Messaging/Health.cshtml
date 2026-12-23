@@ -62,6 +62,12 @@
                                     <input type="hidden" name="id" value="@row.Id" />
                                     <button type="submit" class="btn btn-sm btn-warning">Reset &amp; retry</button>
                                 </form>
+                                <form asp-action="DiscardOutbox" method="post" class="d-inline m-0 ms-1"
+                                      onsubmit="return confirm('Permanently discard outbox row @row.Id? It will never be dispatched.');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@row.Id" />
+                                    <button type="submit" class="btn btn-sm btn-danger">Discard</button>
+                                </form>
                             </td>
                         </tr>
                     }

@@ -31,4 +31,5 @@ public interface IAdminApiClient : IAuthApiClient
     Task<DlqReplayResult?> ReplayDlqAllAsync(string subscription);
     Task<DlqReplayResult?> ReplayDlqOneAsync(string subscription, long sequenceNumber);
     Task<bool> RetryOutboxRowAsync(int id);
+    Task<bool> DiscardOutboxRowAsync(int id);
 }

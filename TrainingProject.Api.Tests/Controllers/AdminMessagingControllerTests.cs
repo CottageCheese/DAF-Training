@@ -155,6 +155,57 @@ public class AdminMessagingControllerTests : ApiTestBase
         result.Should().BeOfType<BadRequestObjectResult>();
     }
 
+    [Fact]
+    public async Task DiscardOutboxRow_MarksProcessed_WhenPoisoned()
+    {
+        var row = MakeRow(createdAt: DateTime.UtcNow.AddHours(-2),
+            attempts: OutboxDispatchJob.MaxAttempts);
+        row.LastError = "boom";
+        Db.OutboxMessages.Add(row);
+        await Db.SaveChangesAsync();
+
+        var result = await CreateSut().DiscardOutboxRow(row.Id, CancellationToken.None);
+
+        result.Should().BeOfType<NoContentResult>();
+        var reloaded = await Db.OutboxMessages.FindAsync(row.Id);
+        reloaded!.ProcessedAt.Should().NotBeNull();
+        reloaded.LastError.Should().StartWith("DISCARDED by admin");
+        reloaded.ClaimedBy.Should().BeNull();
+        reloaded.ClaimedUntil.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DiscardOutboxRow_NotPoisoned_BadRequest()
+    {
+        var row = MakeRow(createdAt: DateTime.UtcNow.AddMinutes(-1), attempts: 1);
+        Db.OutboxMessages.Add(row);
+        await Db.SaveChangesAsync();
+
+        var result = await CreateSut().DiscardOutboxRow(row.Id, CancellationToken.None);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+    }
+
+    [Fact]
+    public async Task DiscardOutboxRow_AlreadyProcessed_BadRequest()
+    {
+        var row = MakeRow(createdAt: DateTime.UtcNow.AddHours(-1),
+            attempts: OutboxDispatchJob.MaxAttempts, processedAt: DateTime.UtcNow);
+        Db.OutboxMessages.Add(row);
+        await Db.SaveChangesAsync();
+
+        var result = await CreateSut().DiscardOutboxRow(row.Id, CancellationToken.None);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+    }
+
+    [Fact]
+    public async Task DiscardOutboxRow_Missing_NotFound()
+    {
+        var result = await CreateSut().DiscardOutboxRow(99999, CancellationToken.None);
+        result.Should().BeOfType<NotFoundResult>();
+    }
+
     private static OutboxMessage MakeRow(
         DateTime createdAt,
         int attempts,

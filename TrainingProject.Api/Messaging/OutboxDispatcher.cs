@@ -40,6 +40,9 @@ public sealed class OutboxDispatchJob(
     public static readonly Counter<long> DlqReplayFailedCounter =
         Meter.CreateCounter<long>("dlq.messages.replay_failed", unit: "{message}",
             description: "Admin replay attempts that failed (message abandoned, stays in DLQ).");
+    public static readonly Counter<long> DiscardedCounter =
+        Meter.CreateCounter<long>("outbox.rows.discarded", unit: "{row}",
+            description: "Admin-triggered discards of poisoned outbox rows (marked processed, never dispatched).");
 
     private readonly Guid _instanceId = Guid.NewGuid();
 

@@ -145,4 +145,10 @@ public class AdminApiClient(
         var response = await SendWithAuthAsync(HttpMethod.Post, $"api/admin/messaging/outbox/{id}/retry");
         return response?.IsSuccessStatusCode == true;
     }
+
+    public async Task<bool> DiscardOutboxRowAsync(int id)
+    {
+        var response = await SendWithAuthAsync(HttpMethod.Post, $"api/admin/messaging/outbox/{id}/discard");
+        return response?.IsSuccessStatusCode == true;
+    }
 }

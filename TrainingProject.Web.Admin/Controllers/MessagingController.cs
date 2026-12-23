@@ -57,4 +57,14 @@ public class MessagingController(IAdminApiClient apiClient) : Controller
         else TempData["Success"] = $"Outbox row {id} reset for retry.";
         return RedirectToAction(nameof(Health));
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DiscardOutbox(int id)
+    {
+        var ok = await apiClient.DiscardOutboxRowAsync(id);
+        if (!ok) TempData["Error"] = "Failed to discard outbox row.";
+        else TempData["Success"] = $"Outbox row {id} discarded.";
+        return RedirectToAction(nameof(Health));
+    }
 }
