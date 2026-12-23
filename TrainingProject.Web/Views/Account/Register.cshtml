@@ -8,11 +8,11 @@
     <section class="auth-card" aria-labelledby="register-heading">
         <div class="auth-brand">
             <span class="brand-mark" aria-hidden="true"></span>
-            TriviaRush
+            DAF Training
         </div>
 
-        <h1 id="register-heading" class="auth-title">Join the rush.</h1>
-        <p class="auth-sub">Create an account and climb the board.</p>
+        <h1 id="register-heading" class="auth-title">Create your account.</h1>
+        <p class="auth-sub">Register to access your training.</p>
 
         <form asp-action="Register" method="post" novalidate>
             <input type="hidden" name="returnUrl" value="@(ViewData["ReturnUrl"] as string)"/>
