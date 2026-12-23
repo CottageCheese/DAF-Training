@@ -16,23 +16,17 @@ namespace TrainingProject.Api.Controllers;
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
 public class AdminMessagingController(
     ApplicationDbContext db,
-    IServiceProvider services,
-    ILogger<AdminMessagingController> logger) : ControllerBase
+    ILogger<AdminMessagingController> logger,
+    ServiceBusClient? serviceBusClient = null,
+    ServiceBusAdministrationClient? adminClient = null) : ControllerBase
 {
-    private const string TopicName = "training-events";
     private const int MaxReplayCount = 5000;
     private static readonly TimeSpan MaxReplayWallClock = TimeSpan.FromSeconds(60);
-    private static readonly string[] Subscriptions =
-    {
-        "training-result-notification",
-        "training-certificate"
-    };
 
     [HttpGet("stats")]
     [ProducesResponseType(typeof(MessagingHealthViewModel), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetStats(CancellationToken ct)
     {
-        var adminClient = services.GetService<ServiceBusAdministrationClient>();
         var now = DateTime.UtcNow;
         var hourAgo = now.AddHours(-1);
 
@@ -99,14 +93,14 @@ public class AdminMessagingController(
 
         if (adminClient is not null)
         {
-            foreach (var sub in Subscriptions)
+            foreach (var sub in MessagingTopology.Subscriptions)
             {
                 try
                 {
-                    var props = await adminClient.GetSubscriptionRuntimePropertiesAsync(TopicName, sub, ct);
+                    var props = await adminClient.GetSubscriptionRuntimePropertiesAsync(MessagingTopology.TopicName, sub, ct);
                     vm.Subscriptions.Add(new DlqSubscriptionStatsViewModel
                     {
-                        Topic = TopicName,
+                        Topic = MessagingTopology.TopicName,
                         Subscription = sub,
                         ActiveMessageCount = props.Value.ActiveMessageCount,
                         DeadLetterMessageCount = props.Value.DeadLetterMessageCount
@@ -114,7 +108,7 @@ public class AdminMessagingController(
                 }
                 catch (Exception ex)
                 {
-                    logger.LogWarning(ex, "Failed to read runtime props for {Topic}/{Sub}", TopicName, sub);
+                    logger.LogWarning(ex, "Failed to read runtime props for {Topic}/{Sub}", MessagingTopology.TopicName, sub);
                 }
             }
         }
@@ -126,13 +120,12 @@ public class AdminMessagingController(
     [ProducesResponseType(typeof(List<DlqMessageViewModel>), StatusCodes.Status200OK)]
     public async Task<IActionResult> PeekDlq(string subscription, [FromQuery] int take = 20, CancellationToken ct = default)
     {
-        if (!Subscriptions.Contains(subscription)) return NotFound();
-        var client = services.GetService<ServiceBusClient>();
-        if (client is null) return StatusCode(StatusCodes.Status503ServiceUnavailable, "Service Bus not configured");
+        if (!MessagingTopology.Subscriptions.Contains(subscription)) return NotFound();
+        if (serviceBusClient is null) return StatusCode(StatusCodes.Status503ServiceUnavailable, "Service Bus not configured");
 
         take = Math.Clamp(take, 1, 100);
 
-        await using var receiver = client.CreateReceiver(TopicName, subscription,
+        await using var receiver = serviceBusClient.CreateReceiver(MessagingTopology.TopicName, subscription,
             new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
 
         var messages = await receiver.PeekMessagesAsync(take, cancellationToken: ct);
@@ -155,17 +148,16 @@ public class AdminMessagingController(
     [ProducesResponseType(typeof(DlqReplayResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> ReplayAllDlq(string subscription, CancellationToken ct)
     {
-        if (!Subscriptions.Contains(subscription)) return NotFound();
-        var client = services.GetService<ServiceBusClient>();
-        if (client is null) return StatusCode(StatusCodes.Status503ServiceUnavailable, "Service Bus not configured");
+        if (!MessagingTopology.Subscriptions.Contains(subscription)) return NotFound();
+        if (serviceBusClient is null) return StatusCode(StatusCodes.Status503ServiceUnavailable, "Service Bus not configured");
 
-        await using var receiver = client.CreateReceiver(TopicName, subscription,
+        await using var receiver = serviceBusClient.CreateReceiver(MessagingTopology.TopicName, subscription,
             new ServiceBusReceiverOptions
             {
                 SubQueue = SubQueue.DeadLetter,
                 ReceiveMode = ServiceBusReceiveMode.PeekLock
             });
-        await using var sender = client.CreateSender(TopicName);
+        await using var sender = serviceBusClient.CreateSender(MessagingTopology.TopicName);
 
         var replayed = 0;
         var failed = 0;
@@ -216,11 +208,10 @@ public class AdminMessagingController(
     [ProducesResponseType(typeof(DlqReplayResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> ReplayOne(string subscription, long sequenceNumber, CancellationToken ct)
     {
-        if (!Subscriptions.Contains(subscription)) return NotFound();
-        var client = services.GetService<ServiceBusClient>();
-        if (client is null) return StatusCode(StatusCodes.Status503ServiceUnavailable, "Service Bus not configured");
+        if (!MessagingTopology.Subscriptions.Contains(subscription)) return NotFound();
+        if (serviceBusClient is null) return StatusCode(StatusCodes.Status503ServiceUnavailable, "Service Bus not configured");
 
-        await using var peekReceiver = client.CreateReceiver(TopicName, subscription,
+        await using var peekReceiver = serviceBusClient.CreateReceiver(MessagingTopology.TopicName, subscription,
             new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
 
         // Confirm the target is still in the DLQ before locking anything; cheap + non-destructive.
@@ -228,13 +219,13 @@ public class AdminMessagingController(
         if (peeked is null || peeked.SequenceNumber != sequenceNumber)
             return NotFound(new { message = "Sequence number not found in DLQ" });
 
-        await using var receiver = client.CreateReceiver(TopicName, subscription,
+        await using var receiver = serviceBusClient.CreateReceiver(MessagingTopology.TopicName, subscription,
             new ServiceBusReceiverOptions
             {
                 SubQueue = SubQueue.DeadLetter,
                 ReceiveMode = ServiceBusReceiveMode.PeekLock
             });
-        await using var sender = client.CreateSender(TopicName);
+        await using var sender = serviceBusClient.CreateSender(MessagingTopology.TopicName);
 
         var replayed = 0;
         var failed = 0;
@@ -323,6 +314,8 @@ public class AdminMessagingController(
         return resend;
     }
 
+    // Publisher writes JSON (UTF-8); binary bodies would produce replacement chars but
+    // none are expected on this topic.
     private static string Preview(byte[] body)
     {
         if (body.Length == 0) return string.Empty;

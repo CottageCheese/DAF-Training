@@ -10,8 +10,8 @@ public sealed class TrainingCompletionConsumer(
     ILogger<TrainingCompletionConsumer> logger)
     : SubscriptionConsumerBase<TrainingAttemptCompletedEvent>(
         client, scopeFactory, logger,
-        topicName: "training-events",
-        subscriptionName: "training-result-notification")
+        topicName: MessagingTopology.TopicName,
+        subscriptionName: MessagingTopology.ResultNotificationSubscription)
 {
     protected override Task ProcessAsync(IServiceProvider services, TrainingAttemptCompletedEvent evt,
         CancellationToken ct)

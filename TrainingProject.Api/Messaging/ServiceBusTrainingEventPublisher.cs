@@ -11,7 +11,7 @@ public sealed class ServiceBusTrainingEventPublisher : ITrainingEventPublisher, 
 
     public ServiceBusTrainingEventPublisher(ServiceBusClient client, ILogger<ServiceBusTrainingEventPublisher> logger)
     {
-        _sender = client.CreateSender("training-events");
+        _sender = client.CreateSender(MessagingTopology.TopicName);
         _logger = logger;
     }
 

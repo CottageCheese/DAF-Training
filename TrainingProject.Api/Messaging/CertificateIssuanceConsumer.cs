@@ -10,8 +10,8 @@ public sealed class CertificateIssuanceConsumer(
     ILogger<CertificateIssuanceConsumer> logger)
     : SubscriptionConsumerBase<TrainingAttemptCompletedEvent>(
         client, scopeFactory, logger,
-        topicName: "training-events",
-        subscriptionName: "training-certificate")
+        topicName: MessagingTopology.TopicName,
+        subscriptionName: MessagingTopology.CertificateSubscription)
 {
     protected override Task ProcessAsync(IServiceProvider services, TrainingAttemptCompletedEvent evt,
         CancellationToken ct)

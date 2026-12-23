@@ -12,10 +12,9 @@ namespace TrainingProject.Api.Tests.Controllers;
 
 public class AdminMessagingControllerTests : ApiTestBase
 {
-    private AdminMessagingController CreateSut(IServiceProvider? services = null)
+    private AdminMessagingController CreateSut()
     {
-        services ??= new ServiceCollection().BuildServiceProvider();
-        var controller = new AdminMessagingController(Db, services,
+        var controller = new AdminMessagingController(Db,
             NullLogger<AdminMessagingController>.Instance);
         controller.ControllerContext = new ControllerContext
         {

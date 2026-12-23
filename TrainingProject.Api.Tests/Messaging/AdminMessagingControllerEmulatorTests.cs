@@ -154,20 +154,17 @@ public class AdminMessagingControllerEmulatorTests : ApiTestBase, IClassFixture<
 
     private ControllerWrapper BuildController(ServiceBusClient client, ServiceBusAdministrationClient adminClient)
     {
-        var provider = new ServiceCollection()
-            .AddSingleton(client)
-            .AddSingleton(adminClient)
-            .BuildServiceProvider();
-
-        var controller = new AdminMessagingController(Db, provider,
-            NullLogger<AdminMessagingController>.Instance)
+        var controller = new AdminMessagingController(Db,
+            NullLogger<AdminMessagingController>.Instance,
+            client,
+            adminClient)
         {
             ControllerContext = new ControllerContext
             {
                 HttpContext = new DefaultHttpContext()
             }
         };
-        return new ControllerWrapper(controller, provider);
+        return new ControllerWrapper(controller, null);
     }
 
     private static async Task DeadLetterOneAsync(ServiceBusClient client, string messageId, string reason)
@@ -218,10 +215,10 @@ public class AdminMessagingControllerEmulatorTests : ApiTestBase, IClassFixture<
         }
     }
 
-    private sealed class ControllerWrapper(AdminMessagingController controller, ServiceProvider provider) : IAsyncDisposable
+    private sealed class ControllerWrapper(AdminMessagingController controller, ServiceProvider? provider) : IAsyncDisposable
     {
         public AdminMessagingController Controller { get; } = controller;
 
-        public ValueTask DisposeAsync() => provider.DisposeAsync();
+        public ValueTask DisposeAsync() => provider?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }
