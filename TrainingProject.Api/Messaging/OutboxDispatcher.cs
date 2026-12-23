@@ -18,6 +18,7 @@ public sealed class OutboxDispatchJob(
     public const int BatchSize = 20;
     public const int MaxAttempts = 10;
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(30);
+    public static readonly EventId PoisonedOutboxRowEventId = new(9001, "OutboxRowPoisoned");
 
     private readonly Guid _instanceId = Guid.NewGuid();
 
@@ -81,6 +82,16 @@ public sealed class OutboxDispatchJob(
                 logger.LogWarning(ex,
                     "Outbox row {Id} failed (attempts={Attempts}/{Max}, transient={Transient})",
                     row.Id, row.Attempts, MaxAttempts, isTransient);
+
+                // One-shot alert on the transition into poisoned state. Stable event id
+                // lets log sinks (App Insights, Serilog) key alerts off this without
+                // string-matching the message.
+                if (!isTransient && row.Attempts == MaxAttempts)
+                {
+                    logger.LogCritical(PoisonedOutboxRowEventId, ex,
+                        "Outbox row {Id} poisoned after {Attempts} attempts. EventType={EventType}",
+                        row.Id, row.Attempts, row.EventType);
+                }
             }
         }
 

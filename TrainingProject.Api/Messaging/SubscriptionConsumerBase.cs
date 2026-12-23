@@ -3,6 +3,12 @@ using Azure.Messaging.ServiceBus;
 
 namespace TrainingProject.Api.Messaging;
 
+public sealed class MessagingConsumerOptions
+{
+    public int MaxConcurrentCalls { get; set; } = 2;
+    public int PrefetchCount { get; set; }
+}
+
 public abstract class SubscriptionConsumerBase<TEvent> : BackgroundService
     where TEvent : class
 {
@@ -16,14 +22,19 @@ public abstract class SubscriptionConsumerBase<TEvent> : BackgroundService
         ILogger logger,
         string topicName,
         string subscriptionName,
-        int maxConcurrentCalls = 2)
+        MessagingConsumerOptions? options = null)
     {
         _logger = logger;
         _scopeFactory = scopeFactory;
+        options ??= new MessagingConsumerOptions();
         _processor = client.CreateProcessor(
             topicName,
             subscriptionName,
-            new ServiceBusProcessorOptions { MaxConcurrentCalls = maxConcurrentCalls });
+            new ServiceBusProcessorOptions
+            {
+                MaxConcurrentCalls = options.MaxConcurrentCalls,
+                PrefetchCount = options.PrefetchCount
+            });
 
         _processor.ProcessMessageAsync += HandleMessageAsync;
         _processor.ProcessErrorAsync += HandleErrorAsync;

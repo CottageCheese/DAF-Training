@@ -176,3 +176,22 @@ Processed outbox rows are kept for operator visibility (replay stats, dispatch-l
 | `Outbox:Cleanup:BatchSize` | `1000` | Max rows deleted per pass; prevents long transactions |
 
 Only processed rows are purged (`ProcessedAt != null`). Unprocessed and poisoned rows are never auto-deleted — they must be resolved via the admin retry endpoint. The job runs only when Service Bus is configured (same gate as the dispatcher).
+
+---
+
+## Consumer concurrency
+
+| Config key | Default | Notes |
+|------|------|------|
+| `Messaging:Consumer:MaxConcurrentCalls` | `2` | Parallel in-flight messages per `ServiceBusProcessor`. Raise for CPU-light consumers; lower if downstream (DB, email) saturates. |
+| `Messaging:Consumer:PrefetchCount` | `0` | Messages pulled into the client buffer ahead of processing. Non-zero reduces round-trips on high-throughput topics but increases redelivery risk on crash. |
+
+Applied uniformly to every `SubscriptionConsumerBase`. To tune per-consumer, change the type to accept its own `IOptions<MessagingConsumerOptions>` under a dedicated section.
+
+---
+
+## Poison alerting
+
+When the dispatcher increments `Attempts` to `OutboxDispatchJob.MaxAttempts` (10), it emits `LogCritical` with stable `EventId(9001, "OutboxRowPoisoned")`. Alert sinks (Serilog, App Insights, Sentry) key off the event id rather than the message string, so renaming the log text does not break alerting.
+
+Transient Service Bus faults (`ServiceBusException.IsTransient`) do not increment attempts, so transient outages cannot poison rows.

@@ -156,6 +156,8 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnection))
     builder.Services.AddSingleton(cleanupOptions);
     builder.Services.AddSingleton<IOutboxCleanupJob, OutboxCleanupJob>();
     builder.Services.AddHostedService<OutboxCleanupHostedService>();
+    builder.Services.Configure<MessagingConsumerOptions>(
+        builder.Configuration.GetSection("Messaging:Consumer"));
     builder.Services.AddScoped<TrainingCompletionProcessor>();
     builder.Services.AddHostedService<TrainingCompletionConsumer>();
 
