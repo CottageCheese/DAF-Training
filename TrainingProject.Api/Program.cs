@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.IdentityModel.Tokens;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using TrainingProject.Api.Certificates;
 using TrainingProject.Api.Infrastructure;
 using TrainingProject.Api.Messaging;
@@ -193,6 +196,30 @@ else
     builder.Services.AddSingleton<ITrainingEventPublisher, NullTrainingEventPublisher>();
     builder.Services.AddScoped<IOutbox, NullOutbox>();
 }
+
+// OpenTelemetry. Metrics pipeline always registered so `dotnet-counters`
+// can observe the Meter in-process; OTLP exporter only wired when an
+// endpoint is configured (env var OTEL_EXPORTER_OTLP_ENDPOINT or config
+// key Otel:OtlpEndpoint). Tracing follows the same gating.
+var otlpEndpoint = builder.Configuration["Otel:OtlpEndpoint"]
+                   ?? Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT");
+var otelBuilder = builder.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService(
+        serviceName: builder.Configuration["Otel:ServiceName"] ?? "TrainingProject.Api",
+        serviceVersion: typeof(Program).Assembly.GetName().Version?.ToString()))
+    .WithMetrics(m =>
+    {
+        m.AddMeter(OutboxDispatchJob.Meter.Name);
+        m.AddAspNetCoreInstrumentation();
+        if (!string.IsNullOrWhiteSpace(otlpEndpoint))
+            m.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));
+    })
+    .WithTracing(t =>
+    {
+        t.AddAspNetCoreInstrumentation();
+        if (!string.IsNullOrWhiteSpace(otlpEndpoint))
+            t.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));
+    });
 
 // Health checks
 builder.Services.AddHealthChecks()
