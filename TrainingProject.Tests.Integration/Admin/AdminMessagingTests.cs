@@ -307,6 +307,62 @@ public class AdminMessagingTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task GetTrainingAuditLog_EmitsXTotalCount_AndHonoursSkip()
+    {
+        var adminClient = await CreateAdminClientAsync();
+
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await ClearTrainingAuditAsync(db);
+            for (var i = 0; i < 5; i++)
+            {
+                db.TrainingAuditLogs.Add(new TrainingAuditLog
+                {
+                    AttemptId = i + 1,
+                    TrainingId = 1,
+                    TrainingTitle = $"T-{i}",
+                    UserId = $"u{i}",
+                    UserDisplayName = $"u{i}@test",
+                    Score = i,
+                    TotalQuestions = 10,
+                    Percentage = i * 10,
+                    Passed = i >= 5,
+                    CompletedAt = DateTime.UtcNow.AddMinutes(-i),
+                    RecordedAt = DateTime.UtcNow.AddMinutes(-i)
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        var page1 = await adminClient.GetAsync("/api/admin/audit/training?skip=0&take=2");
+        page1.StatusCode.Should().Be(HttpStatusCode.OK);
+        page1.Headers.TryGetValues("X-Total-Count", out var totalValues).Should().BeTrue();
+        totalValues!.First().Should().Be("5");
+        var items1 = await page1.Content.ReadFromJsonAsync<List<TrainingAuditLogViewModel>>();
+        items1!.Should().HaveCount(2);
+        items1[0].TrainingTitle.Should().Be("T-0");
+        items1[1].TrainingTitle.Should().Be("T-1");
+
+        var page2 = await adminClient.GetAsync("/api/admin/audit/training?skip=2&take=2");
+        var items2 = await page2.Content.ReadFromJsonAsync<List<TrainingAuditLogViewModel>>();
+        items2!.Select(x => x.TrainingTitle).Should().Equal("T-2", "T-3");
+
+        var tail = await adminClient.GetAsync("/api/admin/audit/training?skip=100&take=2");
+        tail.Headers.GetValues("X-Total-Count").First().Should().Be("5");
+        var itemsTail = await tail.Content.ReadFromJsonAsync<List<TrainingAuditLogViewModel>>();
+        itemsTail!.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetTrainingAuditLog_SkipClampsAtZero()
+    {
+        var adminClient = await CreateAdminClientAsync();
+        var response = await adminClient.GetAsync("/api/admin/audit/training?skip=-50&take=1");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task GetAdminActionAuditLog_SkipClampsAtZero()
     {
         var adminClient = await CreateAdminClientAsync();
@@ -466,6 +522,13 @@ public class AdminMessagingTests : IntegrationTestBase
     {
         var all = db.AdminActionAuditLogs.ToList();
         db.AdminActionAuditLogs.RemoveRange(all);
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task ClearTrainingAuditAsync(ApplicationDbContext db)
+    {
+        var all = db.TrainingAuditLogs.ToList();
+        db.TrainingAuditLogs.RemoveRange(all);
         await db.SaveChangesAsync();
     }
 
