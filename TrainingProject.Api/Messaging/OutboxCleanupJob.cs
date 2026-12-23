@@ -49,10 +49,17 @@ public sealed class OutboxCleanupHostedService(
         {
             try
             {
-                var deleted = await job.PurgeAsync(stoppingToken);
-                if (deleted > 0)
+                var total = 0;
+                int deleted;
+                do
+                {
+                    deleted = await job.PurgeAsync(stoppingToken);
+                    total += deleted;
+                } while (deleted == options.BatchSize && !stoppingToken.IsCancellationRequested);
+
+                if (total > 0)
                     logger.LogInformation("OutboxCleanup deleted {Count} processed rows older than {Retention}",
-                        deleted, options.Retention);
+                        total, options.Retention);
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
