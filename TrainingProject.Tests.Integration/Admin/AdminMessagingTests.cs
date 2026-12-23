@@ -158,6 +158,144 @@ public class AdminMessagingTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task DiscardOutboxRow_MarksProcessed_AndWritesAudit()
+    {
+        var adminClient = await CreateAdminClientAsync();
+
+        int rowId;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await ClearOutboxAsync(db);
+            await ClearAdminAuditAsync(db);
+            var row = new OutboxMessage
+            {
+                EventType = nameof(TrainingAttemptCompletedEvent),
+                Payload = "{}",
+                CreatedAt = DateTime.UtcNow.AddHours(-2),
+                Attempts = OutboxDispatchJob.MaxAttempts,
+                LastError = "boom",
+                ClaimedBy = Guid.NewGuid(),
+                ClaimedUntil = DateTime.UtcNow.AddSeconds(30)
+            };
+            db.OutboxMessages.Add(row);
+            await db.SaveChangesAsync();
+            rowId = row.Id;
+        }
+
+        var response = await adminClient.PostAsync(
+            $"/api/admin/messaging/outbox/{rowId}/discard", content: null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var reloaded = await db.OutboxMessages.FindAsync(rowId);
+            reloaded!.ProcessedAt.Should().NotBeNull();
+            reloaded.LastError.Should().StartWith("DISCARDED by admin");
+            reloaded.ClaimedBy.Should().BeNull();
+            reloaded.ClaimedUntil.Should().BeNull();
+
+            var audit = db.AdminActionAuditLogs
+                .Where(a => a.Action == "OutboxDiscard" && a.Target == $"row:{rowId}")
+                .ToList();
+            audit.Should().HaveCount(1);
+            audit[0].Success.Should().BeTrue();
+            audit[0].Notes.Should().Contain(nameof(TrainingAttemptCompletedEvent));
+        }
+    }
+
+    [Fact]
+    public async Task DiscardOutboxRow_NotPoisoned_400()
+    {
+        var adminClient = await CreateAdminClientAsync();
+
+        int rowId;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await ClearOutboxAsync(db);
+            var row = new OutboxMessage
+            {
+                EventType = nameof(TrainingAttemptCompletedEvent),
+                Payload = "{}",
+                CreatedAt = DateTime.UtcNow.AddMinutes(-5),
+                Attempts = 1,
+                LastError = "transient"
+            };
+            db.OutboxMessages.Add(row);
+            await db.SaveChangesAsync();
+            rowId = row.Id;
+        }
+
+        var response = await adminClient.PostAsync(
+            $"/api/admin/messaging/outbox/{rowId}/discard", content: null);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DiscardOutboxRow_AlreadyProcessed_400()
+    {
+        var adminClient = await CreateAdminClientAsync();
+
+        int rowId;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await ClearOutboxAsync(db);
+            var row = new OutboxMessage
+            {
+                EventType = nameof(TrainingAttemptCompletedEvent),
+                Payload = "{}",
+                CreatedAt = DateTime.UtcNow.AddHours(-1),
+                Attempts = OutboxDispatchJob.MaxAttempts,
+                ProcessedAt = DateTime.UtcNow
+            };
+            db.OutboxMessages.Add(row);
+            await db.SaveChangesAsync();
+            rowId = row.Id;
+        }
+
+        var response = await adminClient.PostAsync(
+            $"/api/admin/messaging/outbox/{rowId}/discard", content: null);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DiscardOutboxRow_Missing_404()
+    {
+        var adminClient = await CreateAdminClientAsync();
+        var response = await adminClient.PostAsync(
+            "/api/admin/messaging/outbox/999999/discard", content: null);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task DiscardOutboxRow_AsAnonymous_401()
+    {
+        var response = await Client.PostAsync(
+            "/api/admin/messaging/outbox/1/discard", content: null);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task DiscardOutboxRow_AsUser_403()
+    {
+        var userClient = await CreateUserClientAsync();
+        var response = await userClient.PostAsync(
+            "/api/admin/messaging/outbox/1/discard", content: null);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    private static async Task ClearAdminAuditAsync(ApplicationDbContext db)
+    {
+        var all = db.AdminActionAuditLogs.ToList();
+        db.AdminActionAuditLogs.RemoveRange(all);
+        await db.SaveChangesAsync();
+    }
+
     private static async Task ClearOutboxAsync(ApplicationDbContext db)
     {
         var all = db.OutboxMessages.ToList();
