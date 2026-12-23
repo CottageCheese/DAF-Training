@@ -285,14 +285,19 @@ public class AdminMessagingController(
         if (row is null) return NotFound();
         if (row.ProcessedAt is not null) return BadRequest("Row already processed");
 
+        var priorAttempts = row.Attempts;
+        var priorError = row.LastError;
         row.Attempts = 0;
         row.LastError = null;
         row.ClaimedBy = null;
         row.ClaimedUntil = null;
         await db.SaveChangesAsync(ct);
 
-        logger.LogWarning("Outbox retry reset: user={User} rowId={RowId}",
-            User.Identity?.Name ?? "unknown", id);
+        OutboxDispatchJob.RetriedCounter.Add(1,
+            new KeyValuePair<string, object?>("event_type", row.EventType));
+        logger.LogWarning(
+            "Outbox retry reset: user={User} rowId={RowId} eventType={EventType} priorAttempts={PriorAttempts} priorError={PriorError}",
+            User.Identity?.Name ?? "unknown", id, row.EventType, priorAttempts, priorError);
 
         return NoContent();
     }

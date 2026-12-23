@@ -31,6 +31,9 @@ public sealed class OutboxDispatchJob(
     private static readonly Counter<long> PoisonedCounter =
         Meter.CreateCounter<long>("outbox.rows.poisoned", unit: "{row}",
             description: "Outbox rows transitioning into the poisoned state (Attempts reached MaxAttempts).");
+    public static readonly Counter<long> RetriedCounter =
+        Meter.CreateCounter<long>("outbox.rows.retried", unit: "{row}",
+            description: "Admin-triggered resets of poisoned outbox rows (Attempts cleared back to 0).");
 
     private readonly Guid _instanceId = Guid.NewGuid();
 

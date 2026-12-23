@@ -215,6 +215,7 @@ Meter name: `TrainingProject.Api.Messaging` (version `1.0.0`). Counters emitted 
 | `outbox.rows.dispatched` | `{row}` | `event_type` | Rows successfully published to Service Bus |
 | `outbox.rows.failed` | `{row}` | `event_type`, `transient` | Dispatch failures (any exception); `transient=true` means the attempt was not burned |
 | `outbox.rows.poisoned` | `{row}` | `event_type` | Transitions into the poisoned state (`Attempts == MaxAttempts`) — the one-shot companion to EventId 9001 |
+| `outbox.rows.retried` | `{row}` | `event_type` | Admin-initiated resets via `POST /api/admin/messaging/outbox/{id}/retry`. A high `retried / poisoned` ratio means the same rows keep re-poisoning — the root cause is not fixed. |
 
 No exporter is wired in-process. Observe locally with `dotnet-counters monitor --name TrainingProject.Api --counters TrainingProject.Api.Messaging`; in production, attach an OpenTelemetry sidecar or wire `AddOpenTelemetry().WithMetrics().AddMeter("TrainingProject.Api.Messaging")` in `Program.cs`.
 
