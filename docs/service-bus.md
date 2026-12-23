@@ -190,6 +190,22 @@ Applied uniformly to every `SubscriptionConsumerBase`. To tune per-consumer, cha
 
 ---
 
+## Adding a new subscription
+
+Topic + subscription names live in `TrainingProject.Api/Messaging/MessagingTopology.cs`. Add a third fan-out consumer:
+
+1. **Topology** — add the subscription constant and include it in `Subscriptions`:
+   ```csharp
+   public const string MyNewSubscription = "training-my-new-thing";
+   public static readonly string[] Subscriptions = { ..., MyNewSubscription };
+   ```
+   Admin stats, DLQ peek, and replay-all iterate `Subscriptions`; adding it here is enough to light up the UI.
+2. **Emulator config** — append the subscription to `docs/service-bus-emulator-config.json` so local runs auto-create it. Production/Azure must be provisioned the same way.
+3. **Consumer** — add a `BackgroundService` inheriting `SubscriptionConsumerBase<TEvent>`; pass `MessagingTopology.TopicName` + the new constant to the base ctor. Inject `IOptions<MessagingConsumerOptions>` for concurrency.
+4. **Processor** — add a scoped processor class holding the handler logic. Register in `Program.cs` alongside the existing consumers (inside the `ConnectionStrings:ServiceBus` gate).
+5. **Idempotency** — pick a dedup key for your handler (e.g. a unique DB index) so redelivery after a crash is safe. Do not rely on topic-level dedup alone: replay rewrites `MessageId` on purpose (see `BuildReplayMessage`).
+6. **Tests** — add a `Category=Emulator` test under `TrainingProject.Api.Tests/Messaging` mirroring `TrainingCompletionProcessorTests`.
+
 ## Poison alerting
 
 When the dispatcher increments `Attempts` to `OutboxDispatchJob.MaxAttempts` (10), it emits `LogCritical` with stable `EventId(9001, "OutboxRowPoisoned")`. Alert sinks (Serilog, App Insights, Sentry) key off the event id rather than the message string, so renaming the log text does not break alerting.
