@@ -1,6 +1,7 @@
-import { Component, inject, ChangeDetectionStrategy, signal } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy, computed, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { HealthService } from '../../../core/health.service';
 
 @Component({
   selector: 'app-navbar',
@@ -22,6 +23,19 @@ import { AuthService } from '../../../core/auth/auth.service';
       </nav>
 
       <div class="topbar-actions">
+        <span class="health-badge"
+              [class.is-healthy]="healthClass() === 'healthy'"
+              [class.is-degraded]="healthClass() === 'degraded'"
+              [class.is-unhealthy]="healthClass() === 'unhealthy'"
+              [class.is-unknown]="healthClass() === 'unknown'"
+              role="status"
+              aria-live="polite"
+              [attr.aria-label]="'API health: ' + healthService.status()"
+              [attr.title]="'API health: ' + healthService.status()">
+          <span class="health-dot" aria-hidden="true"></span>
+          {{ healthService.status() }}
+        </span>
+
         <button type="button"
                 class="theme-toggle"
                 [attr.aria-label]="theme() === 'light' ? 'Switch to dark theme' : 'Switch to light theme'"
@@ -54,7 +68,16 @@ import { AuthService } from '../../../core/auth/auth.service';
 })
 export class NavbarComponent {
   readonly authService = inject(AuthService);
+  readonly healthService = inject(HealthService);
   readonly theme = signal<'dark' | 'light'>(this.readTheme());
+  readonly healthClass = computed(() => {
+    switch (this.healthService.status()) {
+      case 'Healthy': return 'healthy';
+      case 'Degraded': return 'degraded';
+      case 'Unhealthy': return 'unhealthy';
+      default: return 'unknown';
+    }
+  });
 
   monogram(): string {
     const name = this.authService.currentUser()?.displayName ?? '';

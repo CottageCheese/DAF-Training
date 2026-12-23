@@ -208,6 +208,36 @@ a:hover { color: var(--cyan); }
   gap: var(--s-3);
 }
 
+.health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.health-badge .health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+
+.health-badge.is-healthy .health-dot { background: #16a34a; }
+.health-badge.is-degraded .health-dot { background: #f59e0b; }
+.health-badge.is-unhealthy .health-dot { background: #dc2626; }
+.health-badge.is-unknown .health-dot { background: var(--text-dim); }
+
+.health-badge.is-healthy { border-color: rgba(22, 163, 74, 0.45); }
+.health-badge.is-degraded { border-color: rgba(245, 158, 11, 0.45); }
+.health-badge.is-unhealthy { border-color: rgba(220, 38, 38, 0.55); }
+
 .theme-toggle {
   display: inline-grid;
   place-items: center;

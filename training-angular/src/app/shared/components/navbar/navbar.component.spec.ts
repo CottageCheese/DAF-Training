@@ -4,20 +4,26 @@ import { signal } from '@angular/core';
 import { NavbarComponent } from './navbar.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AuthUser } from '../../../core/models/auth.models';
+import { HealthService } from '../../../core/health.service';
 
 function configure(user: AuthUser | null) {
   const mockAuthService = jasmine.createSpyObj('AuthService', ['logout'], {
     isLoggedIn: signal(user !== null),
     currentUser: signal(user)
   });
+  const mockHealthService = {
+    status: signal<'Healthy' | 'Degraded' | 'Unhealthy' | 'Unknown'>('Healthy'),
+    refresh: () => Promise.resolve()
+  };
 
   return TestBed.configureTestingModule({
     imports: [NavbarComponent],
     providers: [
       provideRouter([]),
-      { provide: AuthService, useValue: mockAuthService }
+      { provide: AuthService, useValue: mockAuthService },
+      { provide: HealthService, useValue: mockHealthService }
     ]
-  }).compileComponents().then(() => ({ mockAuthService }));
+  }).compileComponents().then(() => ({ mockAuthService, mockHealthService }));
 }
 
 describe('NavbarComponent', () => {
