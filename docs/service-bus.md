@@ -206,6 +206,18 @@ Topic + subscription names live in `TrainingProject.Api/Messaging/MessagingTopol
 5. **Idempotency** — pick a dedup key for your handler (e.g. a unique DB index) so redelivery after a crash is safe. Do not rely on topic-level dedup alone: replay rewrites `MessageId` on purpose (see `BuildReplayMessage`).
 6. **Tests** — add a `Category=Emulator` test under `TrainingProject.Api.Tests/Messaging` mirroring `TrainingCompletionProcessorTests`.
 
+## Metrics
+
+Meter name: `TrainingProject.Api.Messaging` (version `1.0.0`). Counters emitted by `OutboxDispatchJob`:
+
+| Instrument | Unit | Tags | Meaning |
+|------------|------|------|---------|
+| `outbox.rows.dispatched` | `{row}` | `event_type` | Rows successfully published to Service Bus |
+| `outbox.rows.failed` | `{row}` | `event_type`, `transient` | Dispatch failures (any exception); `transient=true` means the attempt was not burned |
+| `outbox.rows.poisoned` | `{row}` | `event_type` | Transitions into the poisoned state (`Attempts == MaxAttempts`) — the one-shot companion to EventId 9001 |
+
+No exporter is wired in-process. Observe locally with `dotnet-counters monitor --name TrainingProject.Api --counters TrainingProject.Api.Messaging`; in production, attach an OpenTelemetry sidecar or wire `AddOpenTelemetry().WithMetrics().AddMeter("TrainingProject.Api.Messaging")` in `Program.cs`.
+
 ## Health check endpoint
 
 `GET /health/messaging` (anonymous, same host as the API) returns:

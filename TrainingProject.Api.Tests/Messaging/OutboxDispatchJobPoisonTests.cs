@@ -9,6 +9,7 @@ using TrainingProject.Domain.Models.Domain;
 
 namespace TrainingProject.Api.Tests.Messaging;
 
+[Collection(nameof(OutboxDispatcherCollection))]
 public class OutboxDispatchJobPoisonTests : ApiTestBase
 {
     [Fact]

@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,17 @@ public sealed class OutboxDispatchJob(
     public const int MaxAttempts = 10;
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(30);
     public static readonly EventId PoisonedOutboxRowEventId = new(9001, "OutboxRowPoisoned");
+
+    public static readonly Meter Meter = new("TrainingProject.Api.Messaging", "1.0.0");
+    private static readonly Counter<long> DispatchedCounter =
+        Meter.CreateCounter<long>("outbox.rows.dispatched", unit: "{row}",
+            description: "Outbox rows successfully published to Service Bus.");
+    private static readonly Counter<long> FailedCounter =
+        Meter.CreateCounter<long>("outbox.rows.failed", unit: "{row}",
+            description: "Outbox dispatch failures (any exception — transient or terminal).");
+    private static readonly Counter<long> PoisonedCounter =
+        Meter.CreateCounter<long>("outbox.rows.poisoned", unit: "{row}",
+            description: "Outbox rows transitioning into the poisoned state (Attempts reached MaxAttempts).");
 
     private readonly Guid _instanceId = Guid.NewGuid();
 
@@ -67,6 +79,7 @@ public sealed class OutboxDispatchJob(
 
                 row.ProcessedAt = DateTime.UtcNow;
                 row.LastError = null;
+                DispatchedCounter.Add(1, new KeyValuePair<string, object?>("event_type", row.EventType));
             }
             catch (Exception ex)
             {
@@ -79,6 +92,9 @@ public sealed class OutboxDispatchJob(
                 // Release the lease so another dispatcher (or the next poll) retries immediately
                 // instead of waiting for the 30s lease to expire.
                 row.ClaimedUntil = null;
+                FailedCounter.Add(1,
+                    new KeyValuePair<string, object?>("event_type", row.EventType),
+                    new KeyValuePair<string, object?>("transient", isTransient));
                 logger.LogWarning(ex,
                     "Outbox row {Id} failed (attempts={Attempts}/{Max}, transient={Transient})",
                     row.Id, row.Attempts, MaxAttempts, isTransient);
@@ -88,6 +104,7 @@ public sealed class OutboxDispatchJob(
                 // string-matching the message.
                 if (!isTransient && row.Attempts == MaxAttempts)
                 {
+                    PoisonedCounter.Add(1, new KeyValuePair<string, object?>("event_type", row.EventType));
                     logger.LogCritical(PoisonedOutboxRowEventId, ex,
                         "Outbox row {Id} poisoned after {Attempts} attempts. EventType={EventType}",
                         row.Id, row.Attempts, row.EventType);
