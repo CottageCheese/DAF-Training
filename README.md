@@ -33,7 +33,7 @@ tests/postman/                    # Postman/Newman E2E collection
 
 ## Quick Start
 
-Prerequisites: .NET 8 SDK, Node 20+, SQL Server (or LocalDB).
+Prerequisites: .NET 10 SDK, Node 20+, SQL Server (or LocalDB).
 
 ```bash
 dotnet restore
