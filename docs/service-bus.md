@@ -211,3 +211,5 @@ Topic + subscription names live in `TrainingProject.Api/Messaging/MessagingTopol
 When the dispatcher increments `Attempts` to `OutboxDispatchJob.MaxAttempts` (10), it emits `LogCritical` with stable `EventId(9001, "OutboxRowPoisoned")`. Alert sinks (Serilog, App Insights, Sentry) key off the event id rather than the message string, so renaming the log text does not break alerting.
 
 Transient Service Bus faults (`ServiceBusException.IsTransient`) do not increment attempts, so transient outages cannot poison rows.
+
+The alert fires **once**, on the transition `Attempts: 9 → 10`. A row left at `Attempts == MaxAttempts` is excluded from the claim query and will never be re-dispatched; it only re-enters play via the admin `RetryOutbox` endpoint, which resets `Attempts` to 0 and restarts the normal lifecycle. So there is no re-alert path for a stuck row — monitor the `Outbox.Poisoned` gauge on the admin health page alongside the EventId alert.
