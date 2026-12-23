@@ -188,7 +188,7 @@ Defined in `app.routes.ts` and `features/training/training.routes.ts`.
 **Framework:** Karma + Jasmine
 **Run:** `npm test`
 
-13 spec files exist (services, guards, interceptor, components):
+17 spec files exist (services, guards, interceptor, components):
 
 | File | Covers |
 |---|---|
@@ -318,7 +318,7 @@ export class MyFeatureComponent {
 
 - **Production API URL** — set at deploy time by overwriting `public/assets/config.json`; fallback is `environment.apiBase` (dev URL) if fetch fails
 - **Dual API surface on services** — each service exposes both `_items$` (BehaviorSubject) and `items` (signal); only signals should be read in components
-- **Partial test coverage** — 13 spec files; core services/guards/interceptor covered, some feature components still bare
+- **Partial test coverage** — 17 spec files; core services/guards/interceptor covered, some feature components still bare
 - **No Angular-local E2E** — axe-core/Playwright a11y suite lives in the solution-level `tests/playwright/` and requires all four local servers up
 - **Route params via snapshot** — `TakeTrainingComponent` and `TrainingResultComponent` read `ActivatedRoute.snapshot.params` rather than using `withComponentInputBinding()`; means no live param updates
 - **No pagination** — history endpoint returns all records; could become a problem at scale
