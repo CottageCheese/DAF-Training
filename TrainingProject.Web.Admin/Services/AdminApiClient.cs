@@ -98,11 +98,7 @@ public class AdminApiClient(
         if (response is null || !response.IsSuccessStatusCode) return new TrainingAuditLogPageViewModel { Skip = skip, Take = take };
         var items = await response.Content.ReadFromJsonAsync<List<TrainingAuditLogViewModel>>(JsonOpts)
                     ?? new List<TrainingAuditLogViewModel>();
-        var total = 0;
-        if (response.Headers.TryGetValues("X-Total-Count", out var totalValues)
-            && int.TryParse(totalValues.FirstOrDefault(), out var parsed))
-            total = parsed;
-        return new TrainingAuditLogPageViewModel { Items = items, Total = total, Skip = skip, Take = take };
+        return new TrainingAuditLogPageViewModel { Items = items, Total = ReadTotalCount(response), Skip = skip, Take = take };
     }
 
     public async Task<AdminActionAuditPageViewModel> GetAdminActionAuditPageAsync(int skip = 0, int take = 200)
@@ -111,11 +107,15 @@ public class AdminApiClient(
         if (response is null || !response.IsSuccessStatusCode) return new AdminActionAuditPageViewModel { Skip = skip, Take = take };
         var items = await response.Content.ReadFromJsonAsync<List<AdminActionAuditViewModel>>(JsonOpts)
                     ?? new List<AdminActionAuditViewModel>();
-        var total = 0;
-        if (response.Headers.TryGetValues("X-Total-Count", out var totalValues)
-            && int.TryParse(totalValues.FirstOrDefault(), out var parsed))
-            total = parsed;
-        return new AdminActionAuditPageViewModel { Items = items, Total = total, Skip = skip, Take = take };
+        return new AdminActionAuditPageViewModel { Items = items, Total = ReadTotalCount(response), Skip = skip, Take = take };
+    }
+
+    private static int ReadTotalCount(HttpResponseMessage response)
+    {
+        if (response.Headers.TryGetValues("X-Total-Count", out var values)
+            && int.TryParse(values.FirstOrDefault(), out var parsed))
+            return parsed;
+        return 0;
     }
 
     public async Task<MessagingHealthViewModel?> GetMessagingHealthAsync()
