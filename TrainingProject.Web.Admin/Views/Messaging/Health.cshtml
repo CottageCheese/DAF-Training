@@ -10,8 +10,9 @@
             <p class="sub">
                 @if (Model.ServiceBusEnabled) { <span>Service Bus connected</span> }
                 else { <span>Service Bus not configured</span> }
-                · <span id="refresh-status" aria-live="polite">auto-refresh in <span data-refresh-countdown>30</span>s</span>
+                · <span>auto-refresh: <span data-refresh-countdown>30s</span></span>
                 <button type="button" id="refresh-toggle" class="btn btn-sm btn-outline-secondary" aria-pressed="true">Pause</button>
+                <span id="refresh-status" class="visually-hidden" aria-live="polite" role="status"></span>
             </p>
         </div>
     </header>
@@ -107,28 +108,33 @@
 <script>
     (function () {
         var INTERVAL = 30;
+        var STORAGE_KEY = 'messaging-health-refresh-paused';
         var remaining = INTERVAL;
-        var paused = false;
+        var paused = sessionStorage.getItem(STORAGE_KEY) === '1';
         var countdownEl = document.querySelector('[data-refresh-countdown]');
         var statusEl = document.getElementById('refresh-status');
         var toggleBtn = document.getElementById('refresh-toggle');
-        if (!countdownEl || !toggleBtn) return;
+        if (!countdownEl || !toggleBtn || !statusEl) return;
+
+        function render() {
+            toggleBtn.textContent = paused ? 'Resume' : 'Pause';
+            toggleBtn.setAttribute('aria-pressed', String(!paused));
+            countdownEl.textContent = paused ? 'paused' : remaining + 's';
+        }
+        render();
 
         toggleBtn.addEventListener('click', function () {
             paused = !paused;
-            toggleBtn.textContent = paused ? 'Resume' : 'Pause';
-            toggleBtn.setAttribute('aria-pressed', String(!paused));
-            statusEl.innerHTML = paused
-                ? 'auto-refresh paused'
-                : 'auto-refresh in <span data-refresh-countdown>' + remaining + '</span>s';
-            countdownEl = document.querySelector('[data-refresh-countdown]');
+            sessionStorage.setItem(STORAGE_KEY, paused ? '1' : '0');
+            statusEl.textContent = paused ? 'auto-refresh paused' : 'auto-refresh resumed';
+            render();
         });
 
         setInterval(function () {
             if (paused) return;
             remaining--;
             if (remaining <= 0) { location.reload(); return; }
-            if (countdownEl) countdownEl.textContent = remaining;
+            countdownEl.textContent = remaining + 's';
         }, 1000);
     })();
 </script>

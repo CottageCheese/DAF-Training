@@ -20,6 +20,8 @@ public class AdminMessagingController(
     ILogger<AdminMessagingController> logger) : ControllerBase
 {
     private const string TopicName = "training-events";
+    private const int MaxReplayCount = 5000;
+    private static readonly TimeSpan MaxReplayWallClock = TimeSpan.FromSeconds(60);
     private static readonly string[] Subscriptions =
     {
         "training-result-notification",
@@ -50,8 +52,14 @@ public class AdminMessagingController(
             .Select(m => (DateTime?)m.CreatedAt)
             .FirstOrDefaultAsync(ct);
 
+        // Bounded sample: cap materialised rows so a busy outbox doesn't dominate the stats call.
+        // EF.Functions.DateDiffSecond is SQL Server only; SQLite tests force a client-side compute,
+        // so we bound the sample instead of streaming every processed row into memory.
+        const int LagSampleSize = 5000;
         var lagRows = await db.OutboxMessages
             .Where(m => m.ProcessedAt != null && m.ProcessedAt >= hourAgo)
+            .OrderByDescending(m => m.ProcessedAt)
+            .Take(LagSampleSize)
             .Select(m => new { m.CreatedAt, m.ProcessedAt })
             .ToListAsync(ct);
         double? avgLag = lagRows.Count == 0
@@ -163,8 +171,19 @@ public class AdminMessagingController(
         var failed = 0;
         var user = User.Identity?.Name ?? "unknown";
 
+        // Bound a single replay-all call: either MaxReplayCount processed or MaxReplayWallClock
+        // elapsed, whichever comes first. Prevents an unbounded loop against a poisoned
+        // redelivery storm; operator can re-invoke to continue draining.
+        var deadline = DateTime.UtcNow + MaxReplayWallClock;
+        var bounded = false;
         while (!ct.IsCancellationRequested)
         {
+            if (replayed + failed >= MaxReplayCount || DateTime.UtcNow >= deadline)
+            {
+                bounded = true;
+                break;
+            }
+
             var batch = await receiver.ReceiveMessagesAsync(maxMessages: 20,
                 maxWaitTime: TimeSpan.FromSeconds(2), cancellationToken: ct);
             if (batch.Count == 0) break;
@@ -187,10 +206,10 @@ public class AdminMessagingController(
             }
         }
 
-        logger.LogWarning("DLQ replay-all: user={User} subscription={Subscription} replayed={Replayed} failed={Failed}",
-            user, subscription, replayed, failed);
+        logger.LogWarning("DLQ replay-all: user={User} subscription={Subscription} replayed={Replayed} failed={Failed} bounded={Bounded}",
+            user, subscription, replayed, failed, bounded);
 
-        return Ok(new DlqReplayResult { Replayed = replayed, Failed = failed });
+        return Ok(new DlqReplayResult { Replayed = replayed, Failed = failed, Bounded = bounded });
     }
 
     [HttpPost("dlq/{subscription}/replay/{sequenceNumber:long}")]
@@ -200,6 +219,14 @@ public class AdminMessagingController(
         if (!Subscriptions.Contains(subscription)) return NotFound();
         var client = services.GetService<ServiceBusClient>();
         if (client is null) return StatusCode(StatusCodes.Status503ServiceUnavailable, "Service Bus not configured");
+
+        await using var peekReceiver = client.CreateReceiver(TopicName, subscription,
+            new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
+
+        // Confirm the target is still in the DLQ before locking anything; cheap + non-destructive.
+        var peeked = await peekReceiver.PeekMessageAsync(fromSequenceNumber: sequenceNumber, cancellationToken: ct);
+        if (peeked is null || peeked.SequenceNumber != sequenceNumber)
+            return NotFound(new { message = "Sequence number not found in DLQ" });
 
         await using var receiver = client.CreateReceiver(TopicName, subscription,
             new ServiceBusReceiverOptions
@@ -214,43 +241,41 @@ public class AdminMessagingController(
         var found = false;
         var user = User.Identity?.Name ?? "unknown";
 
-        // Drain in bounded passes; messages whose sequence does not match are abandoned
-        // (returned to DLQ) so other operators can still see them.
+        // No SDK API to receive by sequence number on DLQ — we receive in batches and abandon
+        // non-matches. Peek above guards against a doomed scan when the target is already gone.
+        // Once found, abandon the rest of the current batch eagerly rather than waiting for lock expiry.
         for (var pass = 0; pass < 20 && !found && !ct.IsCancellationRequested; pass++)
         {
             var batch = await receiver.ReceiveMessagesAsync(maxMessages: 50,
                 maxWaitTime: TimeSpan.FromSeconds(2), cancellationToken: ct);
             if (batch.Count == 0) break;
 
-            foreach (var msg in batch)
+            for (var i = 0; i < batch.Count; i++)
             {
+                var msg = batch[i];
                 if (msg.SequenceNumber == sequenceNumber)
                 {
                     try
                     {
-                        var resend = new ServiceBusMessage(msg.Body)
-                        {
-                            ContentType = msg.ContentType,
-                            Subject = msg.Subject,
-                            MessageId = msg.MessageId
-                        };
-                        await sender.SendMessageAsync(resend, ct);
+                        await sender.SendMessageAsync(BuildReplayMessage(msg), ct);
                         await receiver.CompleteMessageAsync(msg, ct);
                         replayed++;
-                        found = true;
                     }
                     catch (Exception ex)
                     {
                         logger.LogError(ex, "Replay failed for seq={Seq} in {Subscription}", sequenceNumber, subscription);
                         await receiver.AbandonMessageAsync(msg, cancellationToken: ct);
                         failed++;
-                        found = true;
                     }
+                    found = true;
+
+                    // Release remaining locked messages in this batch straight away.
+                    for (var j = i + 1; j < batch.Count; j++)
+                        await receiver.AbandonMessageAsync(batch[j], cancellationToken: ct);
+                    break;
                 }
-                else
-                {
-                    await receiver.AbandonMessageAsync(msg, cancellationToken: ct);
-                }
+
+                await receiver.AbandonMessageAsync(msg, cancellationToken: ct);
             }
         }
 

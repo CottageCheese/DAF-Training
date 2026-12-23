@@ -39,6 +39,7 @@ public class DlqReplayResult
 {
     public int Replayed { get; set; }
     public int Failed { get; set; }
+    public bool Bounded { get; set; }
 }
 
 public class DlqMessageViewModel
