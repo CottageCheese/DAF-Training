@@ -13,3 +13,11 @@ public class TrainingAuditLogViewModel
     public DateTime CompletedAt { get; set; }
     public DateTime RecordedAt { get; set; }
 }
+
+public class TrainingAuditLogPageViewModel
+{
+    public List<TrainingAuditLogViewModel> Items { get; set; } = new();
+    public int Total { get; set; }
+    public int Skip { get; set; }
+    public int Take { get; set; }
+}

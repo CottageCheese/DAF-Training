@@ -143,10 +143,24 @@ public class AdminController(IAdminApiClient apiClient) : Controller
     // Audit Log
 
     [HttpGet]
-    public async Task<IActionResult> AuditLog()
+    public async Task<IActionResult> AuditLog(int page = 1)
     {
-        var entries = await apiClient.GetTrainingAuditLogAsync(200);
-        return View(entries);
+        const int pageSize = 200;
+        if (page < 1) page = 1;
+        var skip = (page - 1) * pageSize;
+        var result = await apiClient.GetTrainingAuditPageAsync(skip, pageSize);
+
+        var totalPages = result.Total == 0 ? 1 : (int)Math.Ceiling(result.Total / (double)pageSize);
+        if (page > totalPages)
+        {
+            page = totalPages;
+            skip = (page - 1) * pageSize;
+            result = await apiClient.GetTrainingAuditPageAsync(skip, pageSize);
+        }
+
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        return View(result);
     }
 
     [HttpGet]

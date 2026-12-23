@@ -92,12 +92,17 @@ public class AdminApiClient(
         return await response.Content.ReadFromJsonAsync<TrainingResultsViewModel>(JsonOpts);
     }
 
-    public async Task<List<TrainingAuditLogViewModel>> GetTrainingAuditLogAsync(int take = 200)
+    public async Task<TrainingAuditLogPageViewModel> GetTrainingAuditPageAsync(int skip = 0, int take = 200)
     {
-        var response = await SendWithAuthAsync(HttpMethod.Get, $"api/admin/audit/training?take={take}");
-        if (response is null || !response.IsSuccessStatusCode) return new List<TrainingAuditLogViewModel>();
-        return await response.Content.ReadFromJsonAsync<List<TrainingAuditLogViewModel>>(JsonOpts)
-               ?? new List<TrainingAuditLogViewModel>();
+        var response = await SendWithAuthAsync(HttpMethod.Get, $"api/admin/audit/training?skip={skip}&take={take}");
+        if (response is null || !response.IsSuccessStatusCode) return new TrainingAuditLogPageViewModel { Skip = skip, Take = take };
+        var items = await response.Content.ReadFromJsonAsync<List<TrainingAuditLogViewModel>>(JsonOpts)
+                    ?? new List<TrainingAuditLogViewModel>();
+        var total = 0;
+        if (response.Headers.TryGetValues("X-Total-Count", out var totalValues)
+            && int.TryParse(totalValues.FirstOrDefault(), out var parsed))
+            total = parsed;
+        return new TrainingAuditLogPageViewModel { Items = items, Total = total, Skip = skip, Take = take };
     }
 
     public async Task<AdminActionAuditPageViewModel> GetAdminActionAuditPageAsync(int skip = 0, int take = 200)

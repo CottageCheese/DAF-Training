@@ -17,13 +17,19 @@ public class AdminAuditController(ApplicationDbContext db) : ControllerBase
     [ProducesResponseType(typeof(List<TrainingAuditLogViewModel>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTrainingAuditLog(
         [FromQuery] int take = 200,
+        [FromQuery] int skip = 0,
         CancellationToken ct = default)
     {
         take = Math.Clamp(take, 1, 1000);
+        skip = Math.Clamp(skip, 0, 100_000);
+
+        var total = await db.TrainingAuditLogs.CountAsync(ct);
+        Response.Headers["X-Total-Count"] = total.ToString();
 
         var entries = await db.TrainingAuditLogs
             .AsNoTracking()
             .OrderByDescending(l => l.RecordedAt)
+            .Skip(skip)
             .Take(take)
             .Select(l => new TrainingAuditLogViewModel
             {

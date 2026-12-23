@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TrainingProject.Api.Controllers;
 using TrainingProject.Api.Tests.Infrastructure;
@@ -8,7 +9,11 @@ namespace TrainingProject.Api.Tests.Controllers;
 
 public class AdminAuditControllerTests : ApiTestBase
 {
-    private AdminAuditController CreateSut() => new(Db);
+    private AdminAuditController CreateSut() => new(Db)
+    {
+        // Controller writes X-Total-Count to Response.Headers; needs an HttpContext in unit tests.
+        ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+    };
 
     [Fact]
     public async Task GetTrainingAuditLog_ReturnsEntries_OrderedByRecordedAtDesc()
