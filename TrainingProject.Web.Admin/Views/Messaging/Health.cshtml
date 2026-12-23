@@ -1,0 +1,135 @@
+@model MessagingHealthViewModel
+@{
+    ViewData["Title"] = "Messaging health";
+}
+
+<div class="admin-page" data-messaging-health>
+    <header class="page-head">
+        <div>
+            <h1>Messaging health</h1>
+            <p class="sub">
+                @if (Model.ServiceBusEnabled) { <span>Service Bus connected</span> }
+                else { <span>Service Bus not configured</span> }
+                · <span id="refresh-status" aria-live="polite">auto-refresh in <span data-refresh-countdown>30</span>s</span>
+                <button type="button" id="refresh-toggle" class="btn btn-sm btn-outline-secondary" aria-pressed="true">Pause</button>
+            </p>
+        </div>
+    </header>
+
+    <section aria-labelledby="outbox-h">
+        <h2 id="outbox-h">Outbox</h2>
+        <div class="a-table-wrap">
+            <table class="a-table" aria-label="Outbox stats">
+                <thead>
+                <tr><th scope="col">Pending</th><th scope="col">Claimed (active lease)</th><th scope="col">Poisoned</th><th scope="col">Processed last hour</th><th scope="col">Oldest unprocessed</th><th scope="col">Avg dispatch lag</th></tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td class="cell-num">@Model.Outbox.Pending</td>
+                    <td class="cell-num">@Model.Outbox.ClaimedActive</td>
+                    <td class="cell-num">@Model.Outbox.Poisoned</td>
+                    <td class="cell-num">@Model.Outbox.ProcessedLastHour</td>
+                    <td class="cell-num">@(Model.Outbox.OldestUnprocessedAgeSeconds is null ? "—" : $"{Model.Outbox.OldestUnprocessedAgeSeconds:0.#}s")</td>
+                    <td class="cell-num">@(Model.Outbox.AverageDispatchLagSeconds is null ? "—" : $"{Model.Outbox.AverageDispatchLagSeconds:0.##}s")</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @if (Model.Outbox.PoisonedRows.Count > 0)
+    {
+        <section aria-labelledby="poisoned-h">
+            <h2 id="poisoned-h">Poisoned outbox rows</h2>
+            <div class="a-table-wrap">
+                <table class="a-table" aria-label="Poisoned outbox rows">
+                    <thead>
+                    <tr><th scope="col">Id</th><th scope="col">Event</th><th scope="col">Created</th><th scope="col">Attempts</th><th scope="col">Last error</th><th scope="col">Action</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in Model.Outbox.PoisonedRows)
+                    {
+                        <tr>
+                            <td class="cell-mono">@row.Id</td>
+                            <td>@row.EventType</td>
+                            <td class="cell-mono">@row.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm:ss")</td>
+                            <td class="cell-num">@row.Attempts</td>
+                            <td><code>@row.LastError</code></td>
+                            <td>
+                                <form asp-action="RetryOutbox" method="post" class="d-inline m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@row.Id" />
+                                    <button type="submit" class="btn btn-sm btn-warning">Reset &amp; retry</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <section aria-labelledby="subs-h">
+        <h2 id="subs-h">Subscriptions</h2>
+        @if (Model.Subscriptions.Count == 0)
+        {
+            <p class="sub">No subscription stats available.</p>
+        }
+        else
+        {
+            <div class="a-table-wrap">
+                <table class="a-table" aria-label="Subscription stats">
+                    <thead>
+                    <tr><th scope="col">Topic</th><th scope="col">Subscription</th><th scope="col">Active</th><th scope="col">Dead-letter</th><th scope="col">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var sub in Model.Subscriptions)
+                    {
+                        <tr>
+                            <td>@sub.Topic</td>
+                            <td>@sub.Subscription</td>
+                            <td class="cell-num">@sub.ActiveMessageCount</td>
+                            <td class="cell-num">@sub.DeadLetterMessageCount</td>
+                            <td>
+                                <a asp-action="Dlq" asp-route-subscription="@sub.Subscription" class="btn btn-sm btn-outline-secondary">View DLQ</a>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        var INTERVAL = 30;
+        var remaining = INTERVAL;
+        var paused = false;
+        var countdownEl = document.querySelector('[data-refresh-countdown]');
+        var statusEl = document.getElementById('refresh-status');
+        var toggleBtn = document.getElementById('refresh-toggle');
+        if (!countdownEl || !toggleBtn) return;
+
+        toggleBtn.addEventListener('click', function () {
+            paused = !paused;
+            toggleBtn.textContent = paused ? 'Resume' : 'Pause';
+            toggleBtn.setAttribute('aria-pressed', String(!paused));
+            statusEl.innerHTML = paused
+                ? 'auto-refresh paused'
+                : 'auto-refresh in <span data-refresh-countdown>' + remaining + '</span>s';
+            countdownEl = document.querySelector('[data-refresh-countdown]');
+        });
+
+        setInterval(function () {
+            if (paused) return;
+            remaining--;
+            if (remaining <= 0) { location.reload(); return; }
+            if (countdownEl) countdownEl.textContent = remaining;
+        }, 1000);
+    })();
+</script>
+}

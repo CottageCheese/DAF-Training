@@ -21,18 +21,18 @@ public abstract class ApiTestBase : IDisposable
         RefreshTokenExpiryDays = 7
     });
 
-    private readonly SqliteConnection _connection;
+    protected readonly SqliteConnection Connection;
     protected readonly ApplicationDbContext Db;
     protected readonly TokenService TokenService;
     protected readonly UserManager<ApplicationUser> UserManager;
 
     protected ApiTestBase()
     {
-        _connection = new SqliteConnection("Data Source=:memory:");
-        _connection.Open();
+        Connection = new SqliteConnection("Data Source=:memory:");
+        Connection.Open();
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(Connection)
             .Options;
 
         Db = new ApplicationDbContext(options);
@@ -57,8 +57,8 @@ public abstract class ApiTestBase : IDisposable
     {
         UserManager.Dispose();
         Db.Dispose();
-        _connection.Close();
-        _connection.Dispose();
+        Connection.Close();
+        Connection.Dispose();
     }
 
     protected async Task<ApplicationUser> CreateUserAsync(string email = "test@test.local", string role = "")

@@ -24,4 +24,10 @@ public interface IAdminApiClient : IAuthApiClient
     Task<TrainingResultsViewModel?> GetTrainingResultsAsync(int trainingId);
 
     Task<List<TrainingAuditLogViewModel>> GetTrainingAuditLogAsync(int take = 200);
+
+    Task<MessagingHealthViewModel?> GetMessagingHealthAsync();
+    Task<List<DlqMessageViewModel>> PeekDlqAsync(string subscription, int take = 20);
+    Task<DlqReplayResult?> ReplayDlqAllAsync(string subscription);
+    Task<DlqReplayResult?> ReplayDlqOneAsync(string subscription, long sequenceNumber);
+    Task<bool> RetryOutboxRowAsync(int id);
 }

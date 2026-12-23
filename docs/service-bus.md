@@ -141,3 +141,38 @@ else
 ```
 
 `ServiceBusClient` is Singleton — the SDK is thread-safe and manages connection pooling internally.
+
+---
+
+## Admin: health + DLQ replay
+
+The Admin site exposes an operator view at **`/Messaging/Health`** (nav link "Messaging") backed by API endpoints under `/api/admin/messaging` (Admin role required).
+
+| Endpoint | Purpose |
+|------|------|
+| `GET  /api/admin/messaging/stats` | Outbox counters (pending, claimed, poisoned, processed-last-hour, oldest-unprocessed-age, avg-dispatch-lag) + top 20 poisoned rows + Service Bus subscription runtime props (active + DLQ counts) |
+| `GET  /api/admin/messaging/dlq/{subscription}?take=N` | Peek top N dead-lettered messages (non-destructive — PeekMessagesAsync) with body preview + reason/description |
+| `POST /api/admin/messaging/dlq/{subscription}/replay/{sequenceNumber}` | Replay single DLQ message by sequence number. Receives PeekLock → resends body to topic → completes. Non-matching messages in the batch are abandoned (returned to DLQ) |
+| `POST /api/admin/messaging/dlq/{subscription}/replay-all` | Drain loop: receive → resend → complete each DLQ message. Abandons on resend failure so no data is lost |
+| `POST /api/admin/messaging/outbox/{id}/retry` | Reset a poisoned outbox row (`Attempts=0`, `LastError=null`, claim cleared) so the dispatcher retries it |
+
+**Safety:**
+- Replay uses `ReceiveMode.PeekLock` + explicit Complete only after successful resend. If the resend fails the message is Abandoned and stays in DLQ.
+- All mutating actions log a warning with the admin user name + action for ad-hoc audit.
+- When `ConnectionStrings:ServiceBus` is empty, stats returns outbox-only state; DLQ/replay endpoints return 503.
+
+`ServiceBusAdministrationClient` is registered alongside `ServiceBusClient` (same connection string) to read subscription runtime properties.
+
+---
+
+## Outbox cleanup
+
+Processed outbox rows are kept for operator visibility (replay stats, dispatch-lag metrics) and then purged by a background job.
+
+| Config key | Default | Notes |
+|------|------|------|
+| `Outbox:Cleanup:Retention` | `7.00:00:00` (7 days) | TimeSpan; rows with `ProcessedAt < now - Retention` are deleted |
+| `Outbox:Cleanup:Interval` | `01:00:00` (1 hour) | How often `OutboxCleanupHostedService` runs |
+| `Outbox:Cleanup:BatchSize` | `1000` | Max rows deleted per pass; prevents long transactions |
+
+Only processed rows are purged (`ProcessedAt != null`). Unprocessed and poisoned rows are never auto-deleted — they must be resolved via the admin retry endpoint. The job runs only when Service Bus is configured (same gate as the dispatcher).

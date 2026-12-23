@@ -63,12 +63,15 @@
             @{
                 var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
                 var isAudit = ctrl == "Admin" && action == "AuditLog";
+                var isMessaging = ctrl == "Messaging";
                 var isTrainings = ctrl == "Admin" && !isAudit;
             }
             <a href="/Admin" class="@(isTrainings ? "active" : "")"
                aria-current="@(isTrainings ? "page" : null)">Trainings</a>
             <a href="/Admin/AuditLog" class="@(isAudit ? "active" : "")"
                aria-current="@(isAudit ? "page" : null)">Audit log</a>
+            <a href="/Messaging/Health" class="@(isMessaging ? "active" : "")"
+               aria-current="@(isMessaging ? "page" : null)">Messaging</a>
         </nav>
     }
     else

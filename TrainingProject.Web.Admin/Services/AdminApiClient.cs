@@ -99,4 +99,42 @@ public class AdminApiClient(
         return await response.Content.ReadFromJsonAsync<List<TrainingAuditLogViewModel>>(JsonOpts)
                ?? new List<TrainingAuditLogViewModel>();
     }
+
+    public async Task<MessagingHealthViewModel?> GetMessagingHealthAsync()
+    {
+        var response = await SendWithAuthAsync(HttpMethod.Get, "api/admin/messaging/stats");
+        if (response is null || !response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<MessagingHealthViewModel>(JsonOpts);
+    }
+
+    public async Task<List<DlqMessageViewModel>> PeekDlqAsync(string subscription, int take = 20)
+    {
+        var response = await SendWithAuthAsync(HttpMethod.Get,
+            $"api/admin/messaging/dlq/{Uri.EscapeDataString(subscription)}?take={take}");
+        if (response is null || !response.IsSuccessStatusCode) return new List<DlqMessageViewModel>();
+        return await response.Content.ReadFromJsonAsync<List<DlqMessageViewModel>>(JsonOpts)
+               ?? new List<DlqMessageViewModel>();
+    }
+
+    public async Task<DlqReplayResult?> ReplayDlqAllAsync(string subscription)
+    {
+        var response = await SendWithAuthAsync(HttpMethod.Post,
+            $"api/admin/messaging/dlq/{Uri.EscapeDataString(subscription)}/replay-all");
+        if (response is null || !response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<DlqReplayResult>(JsonOpts);
+    }
+
+    public async Task<DlqReplayResult?> ReplayDlqOneAsync(string subscription, long sequenceNumber)
+    {
+        var response = await SendWithAuthAsync(HttpMethod.Post,
+            $"api/admin/messaging/dlq/{Uri.EscapeDataString(subscription)}/replay/{sequenceNumber}");
+        if (response is null || !response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<DlqReplayResult>(JsonOpts);
+    }
+
+    public async Task<bool> RetryOutboxRowAsync(int id)
+    {
+        var response = await SendWithAuthAsync(HttpMethod.Post, $"api/admin/messaging/outbox/{id}/retry");
+        return response?.IsSuccessStatusCode == true;
+    }
 }

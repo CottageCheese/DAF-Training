@@ -145,10 +145,17 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnection))
         }
     };
     builder.Services.AddSingleton(new ServiceBusClient(serviceBusConnection, serviceBusOptions));
+    builder.Services.AddSingleton(new Azure.Messaging.ServiceBus.Administration.ServiceBusAdministrationClient(serviceBusConnection));
     builder.Services.AddSingleton<ITrainingEventPublisher, ServiceBusTrainingEventPublisher>();
     builder.Services.AddScoped<IOutbox, DbOutbox>();
     builder.Services.AddSingleton<IOutboxDispatchJob, OutboxDispatchJob>();
     builder.Services.AddHostedService<OutboxDispatcher>();
+
+    var cleanupOptions = new OutboxCleanupOptions();
+    builder.Configuration.GetSection("Outbox:Cleanup").Bind(cleanupOptions);
+    builder.Services.AddSingleton(cleanupOptions);
+    builder.Services.AddSingleton<IOutboxCleanupJob, OutboxCleanupJob>();
+    builder.Services.AddHostedService<OutboxCleanupHostedService>();
     builder.Services.AddScoped<TrainingCompletionProcessor>();
     builder.Services.AddHostedService<TrainingCompletionConsumer>();
 
