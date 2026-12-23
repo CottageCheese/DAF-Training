@@ -64,10 +64,37 @@ test.describe('MVC admin pages', () => {
     await checkPageA11y(page, testInfo);
   });
 
+  test('admin action log', async ({ page }, testInfo) => {
+    await page.goto('/Admin/AdminActionLog');
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
+
   test('messaging health', async ({ page }, testInfo) => {
     await page.goto('/Messaging/Health');
     await page.waitForLoadState('networkidle');
     await checkPageA11y(page, testInfo);
+  });
+
+  test('poisoned-row action buttons are keyboard-reachable with accessible names', async ({ page }) => {
+    await page.goto('/Messaging/Health');
+    await page.waitForLoadState('networkidle');
+
+    const poisonedTable = page.getByRole('table', { name: 'Poisoned outbox rows' });
+    const hasPoisoned = await poisonedTable.count();
+    test.skip(hasPoisoned === 0, 'No poisoned rows present in test environment');
+
+    const reset = poisonedTable.getByRole('button', { name: /Reset & retry/i }).first();
+    const discard = poisonedTable.getByRole('button', { name: /^Discard$/ }).first();
+
+    await expect(reset).toBeVisible();
+    await expect(discard).toBeVisible();
+
+    // Tab through from the table header so both buttons are reachable in document order.
+    await reset.focus();
+    await expect(reset).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(discard).toBeFocused();
   });
 
   test('messaging dlq', async ({ page }, testInfo) => {

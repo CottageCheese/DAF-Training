@@ -159,6 +159,121 @@ public class AdminMessagingTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task RetryOutboxRow_WritesAuditLog()
+    {
+        var adminClient = await CreateAdminClientAsync();
+
+        int rowId;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await ClearOutboxAsync(db);
+            await ClearAdminAuditAsync(db);
+            var row = new OutboxMessage
+            {
+                EventType = nameof(TrainingAttemptCompletedEvent),
+                Payload = "{}",
+                CreatedAt = DateTime.UtcNow.AddHours(-1),
+                Attempts = OutboxDispatchJob.MaxAttempts,
+                LastError = "boom"
+            };
+            db.OutboxMessages.Add(row);
+            await db.SaveChangesAsync();
+            rowId = row.Id;
+        }
+
+        var response = await adminClient.PostAsync(
+            $"/api/admin/messaging/outbox/{rowId}/retry", content: null);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        using var scope2 = Factory.Services.CreateScope();
+        var db2 = scope2.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var audit = db2.AdminActionAuditLogs
+            .Where(a => a.Action == "OutboxRetry" && a.Target == $"row:{rowId}")
+            .ToList();
+        audit.Should().HaveCount(1);
+        audit[0].Success.Should().BeTrue();
+        audit[0].UserName.Should().NotBeNullOrEmpty();
+        audit[0].Notes.Should().Contain("priorAttempts");
+    }
+
+    [Fact]
+    public async Task ReplayAll_ServiceBusDisabled_DoesNotWriteAudit()
+    {
+        // 503 short-circuit before audit write — confirms audit isn't logged for noop failures.
+        var adminClient = await CreateAdminClientAsync();
+
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await ClearAdminAuditAsync(db);
+        }
+
+        var response = await adminClient.PostAsync(
+            "/api/admin/messaging/dlq/training-certificate/replay-all", content: null);
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+
+        using var scope2 = Factory.Services.CreateScope();
+        var db2 = scope2.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db2.AdminActionAuditLogs.Any(a => a.Action == "DlqReplayAll").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetAdminActionAuditLog_AsAdmin_ReturnsRecentFirst()
+    {
+        var adminClient = await CreateAdminClientAsync();
+
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await ClearAdminAuditAsync(db);
+            db.AdminActionAuditLogs.Add(new AdminActionAuditLog
+            {
+                UserId = "u1",
+                UserName = "u1@test",
+                Action = "OutboxRetry",
+                Target = "row:1",
+                OccurredAt = DateTime.UtcNow.AddMinutes(-10),
+                Success = true,
+                Notes = "old"
+            });
+            db.AdminActionAuditLogs.Add(new AdminActionAuditLog
+            {
+                UserId = "u2",
+                UserName = "u2@test",
+                Action = "DlqReplayAll",
+                Target = "training-result-notification",
+                OccurredAt = DateTime.UtcNow,
+                Success = true,
+                Notes = "new"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var entries = await adminClient.GetFromJsonAsync<List<AdminActionAuditViewModel>>(
+            "/api/admin/audit/admin-actions?take=10");
+
+        entries.Should().NotBeNull();
+        entries!.Should().HaveCountGreaterThanOrEqualTo(2);
+        entries[0].Notes.Should().Be("new");
+    }
+
+    [Fact]
+    public async Task GetAdminActionAuditLog_AsAnonymous_401()
+    {
+        var response = await Client.GetAsync("/api/admin/audit/admin-actions");
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task GetAdminActionAuditLog_AsUser_403()
+    {
+        var userClient = await CreateUserClientAsync();
+        var response = await userClient.GetAsync("/api/admin/audit/admin-actions");
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task DiscardOutboxRow_MarksProcessed_AndWritesAudit()
     {
         var adminClient = await CreateAdminClientAsync();
