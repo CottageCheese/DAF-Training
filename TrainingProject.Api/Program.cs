@@ -211,12 +211,15 @@ var otelBuilder = builder.Services.AddOpenTelemetry()
     {
         m.AddMeter(OutboxDispatchJob.Meter.Name);
         m.AddAspNetCoreInstrumentation();
+        m.AddHttpClientInstrumentation();
+        m.AddRuntimeInstrumentation();
         if (!string.IsNullOrWhiteSpace(otlpEndpoint))
             m.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));
     })
     .WithTracing(t =>
     {
         t.AddAspNetCoreInstrumentation();
+        t.AddHttpClientInstrumentation();
         if (!string.IsNullOrWhiteSpace(otlpEndpoint))
             t.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));
     });

@@ -218,8 +218,23 @@ Meter name: `TrainingProject.Api.Messaging` (version `1.0.0`). Counters emitted 
 | `outbox.rows.retried` | `{row}` | `event_type` | Admin-initiated resets via `POST /api/admin/messaging/outbox/{id}/retry`. A high `retried / poisoned` ratio means the same rows keep re-poisoning — the root cause is not fixed. |
 | `dlq.messages.replayed` | `{message}` | `subscription`, `mode` (`all`\|`one`) | DLQ messages resubmitted to the topic via admin replay |
 | `dlq.messages.replay_failed` | `{message}` | `subscription`, `mode` | Admin replay attempts that threw — message abandoned, stays in DLQ |
+| `outbox.rows.discarded` | `{row}` | `event_type` | Admin-initiated discards via `POST /api/admin/messaging/outbox/{id}/discard` — row marked processed with `LastError="DISCARDED by admin: …"` and never dispatched. Use when a poisoned payload is genuinely unrecoverable. |
 
-No exporter is wired in-process. Observe locally with `dotnet-counters monitor --name TrainingProject.Api --counters TrainingProject.Api.Messaging`; in production, attach an OpenTelemetry sidecar or wire `AddOpenTelemetry().WithMetrics().AddMeter("TrainingProject.Api.Messaging")` in `Program.cs`.
+### OpenTelemetry pipeline
+
+`Program.cs` registers a full OTel metrics + tracing pipeline. The meter above is always registered so `dotnet-counters monitor --name TrainingProject.Api --counters TrainingProject.Api.Messaging` works out of the box. Alongside the custom meter the pipeline includes:
+
+- **Metrics**: ASP.NET Core, HttpClient, .NET runtime (GC, threads, exceptions)
+- **Tracing**: ASP.NET Core, HttpClient
+
+The OTLP exporter is **off by default**. It only attaches when either configuration key resolves to a non-empty value:
+
+| Source | Key |
+|--------|-----|
+| `appsettings*.json` / env (`Otel__OtlpEndpoint`) | `Otel:OtlpEndpoint` |
+| Env var | `OTEL_EXPORTER_OTLP_ENDPOINT` |
+
+Set either to e.g. `http://otel-collector:4317` in deployed environments. Dev/test runs leave both unset so nothing is exported — observe locally via `dotnet-counters` instead. Service name defaults to `TrainingProject.Api`; override with `Otel:ServiceName`.
 
 ## Health check endpoint
 
