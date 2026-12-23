@@ -187,7 +187,8 @@ else
 
 // Health checks
 builder.Services.AddHealthChecks()
-    .AddDbContextCheck<ApplicationDbContext>();
+    .AddDbContextCheck<ApplicationDbContext>()
+    .AddCheck<MessagingHealthCheck>("messaging", tags: new[] { "messaging" });
 
 // Problem Details (RFC 7807)
 builder.Services.AddProblemDetails();
@@ -239,6 +240,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
+app.MapHealthChecks("/health/messaging", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = r => r.Tags.Contains("messaging")
+});
 
 app.Run();
 

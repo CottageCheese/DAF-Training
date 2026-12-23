@@ -206,6 +206,18 @@ Topic + subscription names live in `TrainingProject.Api/Messaging/MessagingTopol
 5. **Idempotency** — pick a dedup key for your handler (e.g. a unique DB index) so redelivery after a crash is safe. Do not rely on topic-level dedup alone: replay rewrites `MessageId` on purpose (see `BuildReplayMessage`).
 6. **Tests** — add a `Category=Emulator` test under `TrainingProject.Api.Tests/Messaging` mirroring `TrainingCompletionProcessorTests`.
 
+## Health check endpoint
+
+`GET /health/messaging` (anonymous, same host as the API) returns:
+
+| Status | Meaning |
+|--------|---------|
+| `Healthy` | Service Bus reachable, topic exists, no poisoned outbox rows (or Service Bus disabled entirely) |
+| `Degraded` | Service Bus OK but ≥1 poisoned outbox row — pair with EventId 9001 alert to triage |
+| `Unhealthy` | Topic missing or `ServiceBusAdministrationClient` throws on `TopicExistsAsync` |
+
+Response body exposes `poisonedOutboxRows`, `serviceBusConfigured`, and `topicExists` for dashboards. Uses the existing `IHealthChecksBuilder`; filter by tag `messaging`.
+
 ## Poison alerting
 
 When the dispatcher increments `Attempts` to `OutboxDispatchJob.MaxAttempts` (10), it emits `LogCritical` with stable `EventId(9001, "OutboxRowPoisoned")`. Alert sinks (Serilog, App Insights, Sentry) key off the event id rather than the message string, so renaming the log text does not break alerting.
