@@ -106,6 +106,32 @@ public class OutboxCleanupJobTests : ApiTestBase
         deleted.Should().Be(0);
     }
 
+    // Guards the drain-loop in OutboxCleanupHostedService: pre-fix a full batch
+    // cleared only BatchSize rows per Interval, so burst periods accumulated
+    // backlog. The hosted service now calls PurgeAsync until it returns fewer
+    // than BatchSize rows before sleeping.
+    [Fact]
+    public async Task Purge_DrainsAcrossMultipleBatches()
+    {
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 10; i++)
+            Db.OutboxMessages.Add(Row(createdAt: now.AddDays(-20).AddMinutes(i),
+                processedAt: now.AddDays(-14).AddMinutes(i)));
+        await Db.SaveChangesAsync();
+
+        var sut = CreateSut(batchSize: 3);
+        var total = 0;
+        int deleted;
+        do
+        {
+            deleted = await sut.PurgeAsync(CancellationToken.None);
+            total += deleted;
+        } while (deleted == 3);
+
+        total.Should().Be(10);
+        Db.OutboxMessages.AsNoTracking().Should().BeEmpty();
+    }
+
     private static OutboxMessage Row(DateTime createdAt, DateTime? processedAt, int attempts = 0) => new()
     {
         EventType = nameof(TrainingAttemptCompletedEvent),

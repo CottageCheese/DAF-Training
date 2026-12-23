@@ -62,6 +62,31 @@ public class AdminAuditCleanupJobTests : ApiTestBase
         deleted.Should().Be(0);
     }
 
+    // Guards the drain-loop in AdminAuditCleanupHostedService: when a pass returns
+    // exactly BatchSize, more rows may still be past retention, so the hosted
+    // service must call PurgeAsync again before sleeping. Pre-fix, 10 rows with
+    // batchSize=3 cleared only 3 per Interval.
+    [Fact]
+    public async Task Purge_DrainsAcrossMultipleBatches()
+    {
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 10; i++)
+            Db.AdminActionAuditLogs.Add(Row(now.AddDays(-200).AddMinutes(i)));
+        await Db.SaveChangesAsync();
+
+        var sut = CreateSut(batchSize: 3);
+        var total = 0;
+        int deleted;
+        do
+        {
+            deleted = await sut.PurgeAsync(CancellationToken.None);
+            total += deleted;
+        } while (deleted == 3);
+
+        total.Should().Be(10);
+        Db.AdminActionAuditLogs.AsNoTracking().Should().BeEmpty();
+    }
+
     private static AdminActionAuditLog Row(DateTime occurredAt) => new()
     {
         UserId = "u1",
