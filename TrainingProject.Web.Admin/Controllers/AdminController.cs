@@ -150,10 +150,15 @@ public class AdminController(IAdminApiClient apiClient) : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> AdminActionLog()
+    public async Task<IActionResult> AdminActionLog(int page = 1)
     {
-        var entries = await apiClient.GetAdminActionAuditLogAsync(200);
-        return View(entries);
+        const int pageSize = 200;
+        if (page < 1) page = 1;
+        var skip = (page - 1) * pageSize;
+        var result = await apiClient.GetAdminActionAuditPageAsync(skip, pageSize);
+        ViewBag.Page = page;
+        ViewBag.PageSize = pageSize;
+        return View(result);
     }
 
     // Delete Training

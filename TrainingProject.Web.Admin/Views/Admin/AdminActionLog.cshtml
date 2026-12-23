@@ -1,17 +1,24 @@
-@model List<AdminActionAuditViewModel>
+@model AdminActionAuditPageViewModel
 @{
     ViewData["Title"] = "Admin action log";
+    var page = (int)(ViewBag.Page ?? 1);
+    var pageSize = (int)(ViewBag.PageSize ?? 200);
+    var totalPages = Model.Total == 0 ? 1 : (int)Math.Ceiling(Model.Total / (double)pageSize);
+    var hasPrev = page > 1;
+    var hasNext = page < totalPages;
 }
 
 <div class="admin-page">
     <header class="page-head">
         <div>
             <h1>Admin action log</h1>
-            <p class="sub">@Model.Count @(Model.Count == 1 ? "entry" : "entries") · most recent first (top 200)</p>
+            <p class="sub">
+                @Model.Total @(Model.Total == 1 ? "entry" : "entries") · page @(page) of @totalPages · most recent first
+            </p>
         </div>
     </header>
 
-    @if (!Model.Any())
+    @if (!Model.Items.Any())
     {
         <div class="a-empty" role="status">
             <h2>No admin actions recorded yet.</h2>
@@ -33,7 +40,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                @foreach (var entry in Model)
+                @foreach (var entry in Model.Items)
                 {
                     <tr>
                         <td class="cell-mono">@entry.OccurredAt.ToLocalTime().ToString("dd MMM yyyy HH:mm:ss")</td>
@@ -56,5 +63,24 @@
                 </tbody>
             </table>
         </div>
+
+        <nav class="a-pager" aria-label="Admin action log pagination">
+            @if (hasPrev)
+            {
+                <a class="a-btn" asp-action="AdminActionLog" asp-route-page="@(page - 1)" rel="prev">&larr; Newer</a>
+            }
+            else
+            {
+                <span class="a-btn is-disabled" aria-disabled="true">&larr; Newer</span>
+            }
+            @if (hasNext)
+            {
+                <a class="a-btn" asp-action="AdminActionLog" asp-route-page="@(page + 1)" rel="next">Older &rarr;</a>
+            }
+            else
+            {
+                <span class="a-btn is-disabled" aria-disabled="true">Older &rarr;</span>
+            }
+        </nav>
     }
 </div>

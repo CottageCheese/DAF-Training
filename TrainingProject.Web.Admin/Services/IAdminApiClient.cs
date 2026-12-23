@@ -25,6 +25,7 @@ public interface IAdminApiClient : IAuthApiClient
 
     Task<List<TrainingAuditLogViewModel>> GetTrainingAuditLogAsync(int take = 200);
     Task<List<AdminActionAuditViewModel>> GetAdminActionAuditLogAsync(int take = 200);
+    Task<AdminActionAuditPageViewModel> GetAdminActionAuditPageAsync(int skip = 0, int take = 200);
 
     Task<MessagingHealthViewModel?> GetMessagingHealthAsync();
     Task<List<DlqMessageViewModel>> PeekDlqAsync(string subscription, int take = 20);

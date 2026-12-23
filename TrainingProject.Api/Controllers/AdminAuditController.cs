@@ -48,13 +48,19 @@ public class AdminAuditController(ApplicationDbContext db) : ControllerBase
     [ProducesResponseType(typeof(List<AdminActionAuditViewModel>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdminActionAuditLog(
         [FromQuery] int take = 200,
+        [FromQuery] int skip = 0,
         CancellationToken ct = default)
     {
         take = Math.Clamp(take, 1, 1000);
+        skip = Math.Clamp(skip, 0, 100_000);
+
+        var total = await db.AdminActionAuditLogs.CountAsync(ct);
+        Response.Headers["X-Total-Count"] = total.ToString();
 
         var entries = await db.AdminActionAuditLogs
             .AsNoTracking()
             .OrderByDescending(l => l.OccurredAt)
+            .Skip(skip)
             .Take(take)
             .Select(l => new AdminActionAuditViewModel
             {

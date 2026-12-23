@@ -49,8 +49,8 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx => { ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000"; }
 });
-app.UseRateLimiter();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();

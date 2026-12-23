@@ -108,6 +108,19 @@ public class AdminApiClient(
                ?? new List<AdminActionAuditViewModel>();
     }
 
+    public async Task<AdminActionAuditPageViewModel> GetAdminActionAuditPageAsync(int skip = 0, int take = 200)
+    {
+        var response = await SendWithAuthAsync(HttpMethod.Get, $"api/admin/audit/admin-actions?skip={skip}&take={take}");
+        if (response is null || !response.IsSuccessStatusCode) return new AdminActionAuditPageViewModel { Skip = skip, Take = take };
+        var items = await response.Content.ReadFromJsonAsync<List<AdminActionAuditViewModel>>(JsonOpts)
+                    ?? new List<AdminActionAuditViewModel>();
+        var total = 0;
+        if (response.Headers.TryGetValues("X-Total-Count", out var totalValues)
+            && int.TryParse(totalValues.FirstOrDefault(), out var parsed))
+            total = parsed;
+        return new AdminActionAuditPageViewModel { Items = items, Total = total, Skip = skip, Take = take };
+    }
+
     public async Task<MessagingHealthViewModel?> GetMessagingHealthAsync()
     {
         var response = await SendWithAuthAsync(HttpMethod.Get, "api/admin/messaging/stats");

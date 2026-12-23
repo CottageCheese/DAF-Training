@@ -40,12 +40,13 @@ jobs:
       - name: Pipeline order guard (UseRateLimiter after UseRouting)
         run: |
           awk '
-            /app\.UseRouting\(\)/   { routing = NR }
+            FNR == 1 { routing = 0 }
+            /app\.UseRouting\(\)/   { routing = FNR }
             /app\.UseRateLimiter\(\)/ {
-              if (!routing || NR < routing) {
-                print "ERROR: app.UseRateLimiter() must appear after app.UseRouting() in " FILENAME ":" NR
+              if (!routing || FNR < routing) {
+                print "ERROR: app.UseRateLimiter() must appear after app.UseRouting() in " FILENAME ":" FNR
                 print "Endpoint-attached [EnableRateLimiting] metadata is only visible after routing has run."
                 exit 1
               }
             }
-          ' TrainingProject.Api/Program.cs
+          ' TrainingProject.Api/Program.cs TrainingProject.Web/Program.cs TrainingProject.Web.Admin/Program.cs
