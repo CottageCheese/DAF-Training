@@ -92,6 +92,26 @@ test.describe('MVC admin pages', () => {
     await expect(target).toBeFocused();
   });
 
+  test('training audit log pager prev/next are keyboard-reachable', async ({ page }) => {
+    await page.goto('/Admin/AuditLog');
+    await page.waitForLoadState('networkidle');
+
+    const pager = page.getByRole('navigation', { name: 'Training audit log pagination' });
+    const hasPager = await pager.count();
+    test.skip(hasPager === 0, 'Pager only renders when there are audit entries');
+
+    const newer = pager.getByRole('link', { name: /Newer/ });
+    const older = pager.getByRole('link', { name: /Older/ });
+
+    const activeNewer = await newer.count();
+    const activeOlder = await older.count();
+    test.skip(activeNewer + activeOlder === 0, 'Single-page result set, nothing to tab to');
+
+    const target = activeOlder > 0 ? older : newer;
+    await target.focus();
+    await expect(target).toBeFocused();
+  });
+
   test('messaging health', async ({ page }, testInfo) => {
     await page.goto('/Messaging/Health');
     await page.waitForLoadState('networkidle');
