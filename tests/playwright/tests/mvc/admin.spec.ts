@@ -64,6 +64,18 @@ test.describe('MVC admin pages', () => {
     await checkPageA11y(page, testInfo);
   });
 
+  test('messaging health', async ({ page }, testInfo) => {
+    await page.goto('/Messaging/Health');
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
+
+  test('messaging dlq', async ({ page }, testInfo) => {
+    await page.goto('/Messaging/Dlq?subscription=training-result-notification');
+    await page.waitForLoadState('networkidle');
+    await checkPageA11y(page, testInfo);
+  });
+
   test('access denied', async ({ page }, testInfo) => {
     await page.goto('/Account/AccessDenied');
     await page.waitForLoadState('networkidle');
