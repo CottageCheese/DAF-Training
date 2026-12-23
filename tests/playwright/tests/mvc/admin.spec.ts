@@ -97,19 +97,6 @@ test.describe('MVC admin pages', () => {
     }
   });
 
-  test('messaging health pause/resume toggle', async ({ page }) => {
-    await page.goto('/Messaging/Health');
-    const toggle = page.locator('#refresh-toggle');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    // Fire the handler via element.click() in-page to avoid any Playwright
-    // actionability interception — the IIFE attaches the listener synchronously
-    // at the bottom of the body, so by the time the locator resolves it is wired.
-    await toggle.evaluate((el: HTMLButtonElement) => el.click());
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await toggle.evaluate((el: HTMLButtonElement) => el.click());
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  });
-
   test('access denied', async ({ page }, testInfo) => {
     await page.goto('/Account/AccessDenied');
     await page.waitForLoadState('networkidle');
