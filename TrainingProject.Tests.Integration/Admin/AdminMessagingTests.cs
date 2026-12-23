@@ -259,6 +259,64 @@ public class AdminMessagingTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task GetAdminActionAuditLog_EmitsXTotalCount_AndHonoursSkip()
+    {
+        var adminClient = await CreateAdminClientAsync();
+
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await ClearAdminAuditAsync(db);
+            // Seed 5 rows, most recent last — "idx:4" is newest.
+            for (var i = 0; i < 5; i++)
+            {
+                db.AdminActionAuditLogs.Add(new AdminActionAuditLog
+                {
+                    UserId = $"u{i}",
+                    UserName = $"u{i}@test",
+                    Action = "OutboxRetry",
+                    Target = $"idx:{i}",
+                    OccurredAt = DateTime.UtcNow.AddMinutes(-i),
+                    Success = true,
+                    Notes = $"n{i}"
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        // Page 1: skip=0, take=2 → newest two (idx:0, idx:1), X-Total-Count=5.
+        var page1 = await adminClient.GetAsync("/api/admin/audit/admin-actions?skip=0&take=2");
+        page1.StatusCode.Should().Be(HttpStatusCode.OK);
+        page1.Headers.TryGetValues("X-Total-Count", out var totalValues).Should().BeTrue();
+        totalValues!.First().Should().Be("5");
+        var items1 = await page1.Content.ReadFromJsonAsync<List<AdminActionAuditViewModel>>();
+        items1!.Should().HaveCount(2);
+        items1[0].Target.Should().Be("idx:0");
+        items1[1].Target.Should().Be("idx:1");
+
+        // Page 2: skip=2, take=2 → idx:2, idx:3.
+        var page2 = await adminClient.GetAsync("/api/admin/audit/admin-actions?skip=2&take=2");
+        var items2 = await page2.Content.ReadFromJsonAsync<List<AdminActionAuditViewModel>>();
+        items2!.Select(x => x.Target).Should().Equal("idx:2", "idx:3");
+
+        // Skip past the end: empty list, total still reported.
+        var tail = await adminClient.GetAsync("/api/admin/audit/admin-actions?skip=100&take=2");
+        tail.Headers.GetValues("X-Total-Count").First().Should().Be("5");
+        var itemsTail = await tail.Content.ReadFromJsonAsync<List<AdminActionAuditViewModel>>();
+        itemsTail!.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetAdminActionAuditLog_SkipClampsAtZero()
+    {
+        var adminClient = await CreateAdminClientAsync();
+
+        // Negative skip must be clamped to 0 (same shape as the default call).
+        var response = await adminClient.GetAsync("/api/admin/audit/admin-actions?skip=-50&take=1");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task GetAdminActionAuditLog_AsAnonymous_401()
     {
         var response = await Client.GetAsync("/api/admin/audit/admin-actions");
