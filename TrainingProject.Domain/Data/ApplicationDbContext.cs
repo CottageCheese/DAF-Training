@@ -16,6 +16,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TrainingAuditLog> TrainingAuditLogs => Set<TrainingAuditLog>();
     public DbSet<IssuedCertificate> IssuedCertificates => Set<IssuedCertificate>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<AdminActionAuditLog> AdminActionAuditLogs => Set<AdminActionAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -111,6 +112,17 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasIndex(o => new { o.ProcessedAt, o.CreatedAt });
             e.HasIndex(o => new { o.ClaimedBy, o.ProcessedAt });
             e.HasIndex(o => o.ClaimedUntil);
+        });
+
+        builder.Entity<AdminActionAuditLog>(e =>
+        {
+            e.Property(a => a.UserId).HasMaxLength(450).IsRequired();
+            e.Property(a => a.UserName).HasMaxLength(256).IsRequired();
+            e.Property(a => a.Action).HasMaxLength(100).IsRequired();
+            e.Property(a => a.Target).HasMaxLength(500);
+            e.Property(a => a.Notes).HasMaxLength(2000);
+            e.HasIndex(a => a.OccurredAt);
+            e.HasIndex(a => new { a.UserId, a.OccurredAt });
         });
 
         builder.Entity<RefreshToken>(e =>

@@ -100,6 +100,14 @@ public class AdminApiClient(
                ?? new List<TrainingAuditLogViewModel>();
     }
 
+    public async Task<List<AdminActionAuditViewModel>> GetAdminActionAuditLogAsync(int take = 200)
+    {
+        var response = await SendWithAuthAsync(HttpMethod.Get, $"api/admin/audit/admin-actions?take={take}");
+        if (response is null || !response.IsSuccessStatusCode) return new List<AdminActionAuditViewModel>();
+        return await response.Content.ReadFromJsonAsync<List<AdminActionAuditViewModel>>(JsonOpts)
+               ?? new List<AdminActionAuditViewModel>();
+    }
+
     public async Task<MessagingHealthViewModel?> GetMessagingHealthAsync()
     {
         var response = await SendWithAuthAsync(HttpMethod.Get, "api/admin/messaging/stats");

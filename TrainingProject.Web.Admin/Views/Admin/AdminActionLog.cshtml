@@ -1,0 +1,60 @@
+@model List<AdminActionAuditViewModel>
+@{
+    ViewData["Title"] = "Admin action log";
+}
+
+<div class="admin-page">
+    <header class="page-head">
+        <div>
+            <h1>Admin action log</h1>
+            <p class="sub">@Model.Count @(Model.Count == 1 ? "entry" : "entries") · most recent first (top 200)</p>
+        </div>
+    </header>
+
+    @if (!Model.Any())
+    {
+        <div class="a-empty" role="status">
+            <h2>No admin actions recorded yet.</h2>
+            <p>Entries appear here when an admin replays DLQ messages or retries outbox rows.</p>
+        </div>
+    }
+    else
+    {
+        <div class="a-table-wrap">
+            <table class="a-table" aria-label="Admin action log">
+                <thead>
+                <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">User</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Target</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col">Notes</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var entry in Model)
+                {
+                    <tr>
+                        <td class="cell-mono">@entry.OccurredAt.ToLocalTime().ToString("dd MMM yyyy HH:mm:ss")</td>
+                        <td>@entry.UserName</td>
+                        <td>@entry.Action</td>
+                        <td class="cell-mono">@entry.Target</td>
+                        <td>
+                            @if (entry.Success)
+                            {
+                                <span class="status-pill is-published">Success</span>
+                            }
+                            else
+                            {
+                                <span class="status-pill is-draft">Failure</span>
+                            }
+                        </td>
+                        <td>@entry.Notes</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

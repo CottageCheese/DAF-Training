@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using TrainingProject.Api.Messaging;
 using TrainingProject.Contracts;
 using TrainingProject.Domain.Data;
+using TrainingProject.Domain.Models.Domain;
 
 namespace TrainingProject.Api.Controllers;
 
@@ -210,6 +211,11 @@ public class AdminMessagingController(
         logger.LogWarning("DLQ replay-all: user={User} subscription={Subscription} replayed={Replayed} failed={Failed} bounded={Bounded}",
             user, subscription, replayed, failed, bounded);
 
+        await WriteAuditAsync("DlqReplayAll", subscription,
+            success: failed == 0,
+            notes: $"replayed={replayed} failed={failed} bounded={bounded}",
+            ct);
+
         return Ok(new DlqReplayResult { Replayed = replayed, Failed = failed, Bounded = bounded });
     }
 
@@ -290,6 +296,11 @@ public class AdminMessagingController(
         logger.LogWarning("DLQ replay-one: user={User} subscription={Subscription} seq={Seq} replayed={Replayed} failed={Failed} found={Found}",
             user, subscription, sequenceNumber, replayed, failed, found);
 
+        await WriteAuditAsync("DlqReplayOne", $"{subscription}#{sequenceNumber}",
+            success: found && failed == 0,
+            notes: found ? $"replayed={replayed} failed={failed}" : "not found",
+            ct);
+
         if (!found) return NotFound(new { message = "Sequence number not found in DLQ" });
         return Ok(new DlqReplayResult { Replayed = replayed, Failed = failed });
     }
@@ -316,6 +327,11 @@ public class AdminMessagingController(
             "Outbox retry reset: user={User} rowId={RowId} eventType={EventType} priorAttempts={PriorAttempts} priorError={PriorError}",
             User.Identity?.Name ?? "unknown", id, row.EventType, priorAttempts, priorError);
 
+        await WriteAuditAsync("OutboxRetry", $"row:{id}",
+            success: true,
+            notes: $"eventType={row.EventType} priorAttempts={priorAttempts}",
+            ct);
+
         return NoContent();
     }
 
@@ -334,6 +350,30 @@ public class AdminMessagingController(
         if (!string.IsNullOrEmpty(msg.MessageId))
             resend.ApplicationProperties["OriginalMessageId"] = msg.MessageId;
         return resend;
+    }
+
+    private async Task WriteAuditAsync(string action, string? target, bool success, string? notes, CancellationToken ct)
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        var userName = User.Identity?.Name ?? "unknown";
+        db.AdminActionAuditLogs.Add(new AdminActionAuditLog
+        {
+            UserId = userId,
+            UserName = userName,
+            Action = action,
+            Target = target,
+            OccurredAt = DateTime.UtcNow,
+            Success = success,
+            Notes = notes
+        });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to write admin audit log for action={Action} target={Target}", action, target);
+        }
     }
 
     // Publisher writes JSON (UTF-8); binary bodies would produce replacement chars but

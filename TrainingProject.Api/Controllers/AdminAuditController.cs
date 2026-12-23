@@ -42,4 +42,32 @@ public class AdminAuditController(ApplicationDbContext db) : ControllerBase
 
         return Ok(entries);
     }
+
+    /// <summary>Returns recent admin-performed actions (DLQ replays, outbox retries, etc.).</summary>
+    [HttpGet("admin-actions")]
+    [ProducesResponseType(typeof(List<AdminActionAuditViewModel>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAdminActionAuditLog(
+        [FromQuery] int take = 200,
+        CancellationToken ct = default)
+    {
+        take = Math.Clamp(take, 1, 1000);
+
+        var entries = await db.AdminActionAuditLogs
+            .AsNoTracking()
+            .OrderByDescending(l => l.OccurredAt)
+            .Take(take)
+            .Select(l => new AdminActionAuditViewModel
+            {
+                Id = l.Id,
+                UserName = l.UserName,
+                Action = l.Action,
+                Target = l.Target,
+                OccurredAt = l.OccurredAt,
+                Success = l.Success,
+                Notes = l.Notes
+            })
+            .ToListAsync(ct);
+
+        return Ok(entries);
+    }
 }

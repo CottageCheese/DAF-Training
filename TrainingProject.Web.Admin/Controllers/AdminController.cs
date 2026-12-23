@@ -149,6 +149,13 @@ public class AdminController(IAdminApiClient apiClient) : Controller
         return View(entries);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> AdminActionLog()
+    {
+        var entries = await apiClient.GetAdminActionAuditLogAsync(200);
+        return View(entries);
+    }
+
     // Delete Training
 
     [HttpPost]
