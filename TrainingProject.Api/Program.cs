@@ -130,6 +130,13 @@ switch (cacheMode.ToLowerInvariant())
         break;
 }
 
+// Admin audit log retention (always on — audit log exists regardless of Service Bus)
+var auditCleanupOptions = new TrainingProject.Api.Audit.AdminAuditCleanupOptions();
+builder.Configuration.GetSection("AdminAudit:Cleanup").Bind(auditCleanupOptions);
+builder.Services.AddSingleton(auditCleanupOptions);
+builder.Services.AddSingleton<TrainingProject.Api.Audit.IAdminAuditCleanupJob, TrainingProject.Api.Audit.AdminAuditCleanupJob>();
+builder.Services.AddHostedService<TrainingProject.Api.Audit.AdminAuditCleanupHostedService>();
+
 // Certificate rendering (cheap, always registered)
 builder.Services.AddSingleton<ICertificateRenderer, QuestPdfCertificateRenderer>();
 

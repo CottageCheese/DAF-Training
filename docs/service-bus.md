@@ -177,6 +177,16 @@ Processed outbox rows are kept for operator visibility (replay stats, dispatch-l
 
 Only processed rows are purged (`ProcessedAt != null`). Unprocessed and poisoned rows are never auto-deleted — they must be resolved via the admin retry endpoint. The job runs only when Service Bus is configured (same gate as the dispatcher).
 
+### Admin audit retention
+
+`AdminActionAuditLog` (DLQ replays, outbox retries/discards) is swept by a separate always-on background job — independent of Service Bus config, since the audit table exists either way.
+
+| Config key | Default | Notes |
+|------|------|------|
+| `AdminAudit:Cleanup:Retention` | `90.00:00:00` (90 days) | `OccurredAt < now - Retention` rows are deleted |
+| `AdminAudit:Cleanup:Interval` | `06:00:00` (6 hours) | How often `AdminAuditCleanupHostedService` runs |
+| `AdminAudit:Cleanup:BatchSize` | `1000` | Max rows deleted per pass |
+
 ---
 
 ## Consumer concurrency
