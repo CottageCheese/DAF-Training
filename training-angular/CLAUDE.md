@@ -9,11 +9,11 @@ Angular 22 SPA frontend for the DAF-Training application. Communicates exclusive
 | Concern | Library / Version |
 |---|---|
 | Framework | Angular 22 (standalone components) |
-| Language | TypeScript ~5.6 |
+| Language | TypeScript ~6.0 |
 | Reactivity | RxJS ~7.8 + Angular Signals |
 | Styling | Bootstrap 5.3 (CSS only — no `bootstrap.js`) |
 | Testing | Karma + Jasmine |
-| Build | Angular CLI 19 |
+| Build | Angular CLI 22 |
 
 ---
 
