@@ -1,6 +1,6 @@
 # DAF-Training
 
-ASP.NET Core 8 training application with JWT authentication and admin management.
+ASP.NET Core (net10.0) training application with JWT authentication and admin management.
 
 ## Solution Structure
 
