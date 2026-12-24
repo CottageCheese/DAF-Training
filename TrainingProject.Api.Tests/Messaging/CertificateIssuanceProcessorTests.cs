@@ -16,7 +16,7 @@ public class CertificateIssuanceProcessorTests : ApiTestBase
 
     private CertificateIssuanceProcessor CreateSut() => new(
         Db, UserManager, _renderer, _store, _email,
-        NullLogger<CertificateIssuanceProcessor>.Instance);
+        NullLogger<CertificateIssuanceProcessor>.Instance, Metrics);
 
     [Fact]
     public async Task ProcessAsync_IssuesCertificate_WhenPassed()

@@ -109,6 +109,10 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<ITrainingService, TrainingService>();
 builder.Services.AddScoped<IAdminTrainingService, AdminTrainingService>();
 
+// First-party metrics (training.attempts.completed, training.certificates.issued).
+// Singleton Meter is picked up by OTEL via ServiceDefaults' AddMeter registration.
+builder.Services.AddSingleton<TrainingProject.Domain.Observability.TrainingMetrics>();
+
 // Caching
 var cacheMode = builder.Configuration["Cache:Mode"] ?? "None";
 switch (cacheMode.ToLowerInvariant())

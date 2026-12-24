@@ -6,6 +6,7 @@ using TrainingProject.Domain.Data;
 using TrainingProject.Domain.Exceptions;
 using TrainingProject.Domain.Extensions;
 using TrainingProject.Domain.Models.Domain;
+using TrainingProject.Domain.Observability;
 
 namespace TrainingProject.Domain.Services;
 
@@ -13,7 +14,8 @@ public class TrainingService(
     ApplicationDbContext db,
     IDistributedCache cache,
     ILogger<TrainingService> logger,
-    IOutbox outbox) : ITrainingService
+    IOutbox outbox,
+    TrainingMetrics metrics) : ITrainingService
 {
     public const string ActiveTrainingsCacheKey = "trainings:active";
 
@@ -287,6 +289,12 @@ public class TrainingService(
             throw new DomainValidationException(
                 "This training was modified while you were taking it. Please restart the attempt.");
         }
+
+        var threshold = attempt.Training.PassingScorePercent ?? 70;
+        var pct = attempt.TotalQuestions > 0
+            ? (double)score / attempt.TotalQuestions * 100
+            : 0;
+        metrics.RecordAttemptCompleted(attempt.Training.Mode.ToString(), passed: pct >= threshold);
 
         return await BuildResultViewModelAsync(attempt.Id, ct);
     }

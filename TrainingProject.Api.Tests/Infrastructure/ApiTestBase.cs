@@ -2,11 +2,15 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using System.Diagnostics.Metrics;
 using TrainingProject.Api.Services;
 using TrainingProject.Domain.Data;
 using TrainingProject.Domain.Models.Domain;
+using TrainingProject.Domain.Observability;
 
 namespace TrainingProject.Api.Tests.Infrastructure;
 
@@ -25,11 +29,18 @@ public abstract class ApiTestBase : IDisposable
     protected readonly ApplicationDbContext Db;
     protected readonly TokenService TokenService;
     protected readonly UserManager<ApplicationUser> UserManager;
+    protected readonly TrainingMetrics Metrics;
+    private readonly ServiceProvider _metricsProvider;
 
     protected ApiTestBase()
     {
         Connection = new SqliteConnection("Data Source=:memory:");
         Connection.Open();
+
+        var metricsServices = new ServiceCollection();
+        metricsServices.AddMetrics();
+        _metricsProvider = metricsServices.BuildServiceProvider();
+        Metrics = new TrainingMetrics(_metricsProvider.GetRequiredService<IMeterFactory>());
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(Connection)
@@ -55,6 +66,8 @@ public abstract class ApiTestBase : IDisposable
 
     public void Dispose()
     {
+        Metrics.Dispose();
+        _metricsProvider.Dispose();
         UserManager.Dispose();
         Db.Dispose();
         Connection.Close();

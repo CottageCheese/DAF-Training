@@ -4,6 +4,7 @@ using TrainingProject.Api.Certificates;
 using TrainingProject.Contracts;
 using TrainingProject.Domain.Data;
 using TrainingProject.Domain.Models.Domain;
+using TrainingProject.Domain.Observability;
 
 namespace TrainingProject.Api.Messaging;
 
@@ -25,6 +26,7 @@ public sealed class CertificateIssuanceProcessor
     private readonly ICertificateStore _store;
     private readonly IEmailSender _email;
     private readonly ILogger<CertificateIssuanceProcessor> _logger;
+    private readonly TrainingMetrics _metrics;
 
     public CertificateIssuanceProcessor(
         ApplicationDbContext db,
@@ -32,7 +34,8 @@ public sealed class CertificateIssuanceProcessor
         ICertificateRenderer renderer,
         ICertificateStore store,
         IEmailSender email,
-        ILogger<CertificateIssuanceProcessor> logger)
+        ILogger<CertificateIssuanceProcessor> logger,
+        TrainingMetrics metrics)
     {
         _db = db;
         _userManager = userManager;
@@ -40,6 +43,7 @@ public sealed class CertificateIssuanceProcessor
         _store = store;
         _email = email;
         _logger = logger;
+        _metrics = metrics;
     }
 
     public async Task<CertificateIssuanceResult> ProcessAsync(
@@ -109,6 +113,7 @@ public sealed class CertificateIssuanceProcessor
         _logger.LogInformation(
             "Issued certificate {Serial} for attempt {AttemptId} to {Email}",
             serial, evt.AttemptId, user.Email);
+        _metrics.RecordCertificateIssued(evt.TrainingTitle);
         return CertificateIssuanceResult.Issued;
     }
 }

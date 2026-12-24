@@ -94,7 +94,12 @@ public static class Extensions
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation();
+                    .AddRuntimeInstrumentation()
+                    // First-party meter for domain counters
+                    // (training.attempts.completed, training.certificates.issued).
+                    // Keep the literal here rather than referencing Domain so
+                    // ServiceDefaults stays dependency-free from app projects.
+                    .AddMeter("TrainingProject.Training");
             })
             .WithTracing(tracing =>
             {
