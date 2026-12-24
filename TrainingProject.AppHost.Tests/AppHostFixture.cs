@@ -2,6 +2,7 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace TrainingProject.AppHost.Tests;
 
@@ -50,6 +51,31 @@ public sealed class AppHostFixture : IAsyncLifetime
 
             App = await builder.BuildAsync();
             Notifications = App.Services.GetRequiredService<ResourceNotificationService>();
+
+            // Stream every expected resource's stdout/stderr into the test
+            // console so CI logs show *why* a project failed to boot. Without
+            // this, Aspire swallows resource output and a dead Api just
+            // manifests as /alive timing out with no clue what crashed.
+            var loggerService = App.Services.GetRequiredService<ResourceLoggerService>();
+            foreach (var resourceName in ResourcesToWarm)
+            {
+                var name = resourceName;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await foreach (var lines in loggerService.WatchAsync(name))
+                        {
+                            foreach (var line in lines)
+                            {
+                                Console.WriteLine($"[{name}] {line.Content}");
+                            }
+                        }
+                    }
+                    catch { /* harmless on shutdown */ }
+                });
+            }
+
             await App.StartAsync();
 
             // Warm every expected resource up-front so tests don't absorb
