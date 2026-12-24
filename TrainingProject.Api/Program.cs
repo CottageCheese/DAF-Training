@@ -259,6 +259,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseDefaultRequestLogging();
 app.UseHttpsRedirection();
 app.UseRouting();
 // UseRateLimiter must run after UseRouting so endpoint-attached

@@ -48,6 +48,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseDefaultRequestLogging();
 app.UseHttpsRedirection();
 app.UseStaticFiles(new StaticFileOptions
 {

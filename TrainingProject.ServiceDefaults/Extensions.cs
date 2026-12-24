@@ -155,6 +155,37 @@ public static class Extensions
         return builder;
     }
 
+    public static WebApplication UseDefaultRequestLogging(this WebApplication app)
+    {
+        // Emit one structured log per HTTP request (method, path, status,
+        // elapsed). Serilog picks up the ambient Activity automatically, so
+        // each entry carries TraceId + SpanId. Opt out of noisy health-probe
+        // paths — they'd otherwise dominate the log volume on a healthy app.
+        app.UseSerilogRequestLogging(opts =>
+        {
+            opts.GetLevel = (ctx, elapsed, ex) =>
+            {
+                var path = ctx.Request.Path.Value ?? string.Empty;
+                if (path.StartsWith("/health", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/alive", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Serilog.Events.LogEventLevel.Verbose;
+                }
+                return ex is not null || ctx.Response.StatusCode >= 500
+                    ? Serilog.Events.LogEventLevel.Error
+                    : Serilog.Events.LogEventLevel.Information;
+            };
+            opts.EnrichDiagnosticContext = (diag, ctx) =>
+            {
+                diag.Set("UserId", ctx.User?.Identity?.Name ?? "anonymous");
+                diag.Set("ClientIp", ctx.Connection.RemoteIpAddress?.ToString() ?? "-");
+                diag.Set("UserAgent", ctx.Request.Headers.UserAgent.ToString());
+            };
+        });
+
+        return app;
+    }
+
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         // Development-only: exposing health/liveness publicly in prod leaks
