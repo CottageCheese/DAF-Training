@@ -5,6 +5,10 @@ using TrainingProject.Web.Common.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Aspire service defaults: OTEL (incl. Azure Monitor when configured), health,
+// service discovery, HTTP resilience.
+builder.AddServiceDefaults();
+
 // Shared web infrastructure (session, cookie auth, antiforgery, rate limiting, token storage)
 builder.Services.AddWebCommonServices(
     builder.Configuration,
@@ -58,5 +62,8 @@ app.UseAuthorization();
 app.MapControllerRoute(
     "default",
     "{controller=Admin}/{action=Index}/{id?}");
+
+// Aspire default endpoints (/health, /alive) — Development only by design.
+app.MapDefaultEndpoints();
 
 app.Run();

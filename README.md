@@ -48,6 +48,16 @@ cd training-angular           && npm install && npm start   # http://localhost:4
 
 Seeded admin: `admin@training.local` / `Admin123!`
 
+### One-shot with Aspire
+
+Alternatively, launch all three .NET apps + SQL Server + Service Bus emulator + Azurite via .NET Aspire. Requires Docker Desktop + `dotnet tool install -g Aspire.Cli --version 17.0.2`:
+
+```bash
+aspire run --project TrainingProject.AppHost
+```
+
+Dashboard at `http://localhost:15200`. Full guide: [docs/aspire.md](docs/aspire.md).
+
 ## Tests
 
 ```bash
@@ -69,6 +79,7 @@ Tests run against SQLite in-memory.
 ## Further Reading
 
 - [CLAUDE.md](CLAUDE.md) — architecture, patterns, feature-add workflow
+- [docs/aspire.md](docs/aspire.md) — .NET Aspire local orchestration + App Insights wiring
 - [docs/azure-deployment.md](docs/azure-deployment.md) — manually triggered Azure deployment setup
 - [docs/redis-caching.md](docs/redis-caching.md) — optional Redis cache
 - [docs/service-bus.md](docs/service-bus.md) — optional Azure Service Bus

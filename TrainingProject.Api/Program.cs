@@ -8,9 +8,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.IdentityModel.Tokens;
-using OpenTelemetry.Metrics;
-using OpenTelemetry.Resources;
-using OpenTelemetry.Trace;
 using TrainingProject.Api.Certificates;
 using TrainingProject.Api.Infrastructure;
 using TrainingProject.Api.Messaging;
@@ -24,6 +21,10 @@ using TrainingProject.Domain.Services;
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Aspire service defaults: OTEL (incl. Azure Monitor when configured), health,
+// service discovery, HTTP resilience.
+builder.AddServiceDefaults();
 
 // Database
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -204,32 +205,11 @@ else
     builder.Services.AddScoped<IOutbox, NullOutbox>();
 }
 
-// OpenTelemetry. Metrics pipeline always registered so `dotnet-counters`
-// can observe the Meter in-process; OTLP exporter only wired when an
-// endpoint is configured (env var OTEL_EXPORTER_OTLP_ENDPOINT or config
-// key Otel:OtlpEndpoint). Tracing follows the same gating.
-var otlpEndpoint = builder.Configuration["Otel:OtlpEndpoint"]
-                   ?? Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT");
-var otelBuilder = builder.Services.AddOpenTelemetry()
-    .ConfigureResource(r => r.AddService(
-        serviceName: builder.Configuration["Otel:ServiceName"] ?? "TrainingProject.Api",
-        serviceVersion: typeof(Program).Assembly.GetName().Version?.ToString()))
-    .WithMetrics(m =>
-    {
-        m.AddMeter(OutboxDispatchJob.Meter.Name);
-        m.AddAspNetCoreInstrumentation();
-        m.AddHttpClientInstrumentation();
-        m.AddRuntimeInstrumentation();
-        if (!string.IsNullOrWhiteSpace(otlpEndpoint))
-            m.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));
-    })
-    .WithTracing(t =>
-    {
-        t.AddAspNetCoreInstrumentation();
-        t.AddHttpClientInstrumentation();
-        if (!string.IsNullOrWhiteSpace(otlpEndpoint))
-            t.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));
-    });
+// OpenTelemetry: AspNetCore/Http/Runtime instrumentation + OTLP + Azure Monitor
+// are all wired by AddServiceDefaults(). Only the project-specific OutboxDispatchJob
+// Meter needs to be added so its counters flow through the shared metrics pipeline.
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(m => m.AddMeter(OutboxDispatchJob.Meter.Name));
 
 // Health checks
 builder.Services.AddHealthChecks()
@@ -294,6 +274,9 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+// Custom health endpoints: use project-specific JSON response writer. These
+// supersede the /health mapping ServiceDefaults would add, so we do NOT call
+// app.MapDefaultEndpoints() here. Aliveness is covered by /health (self + DbContext).
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
     ResponseWriter = TrainingProject.Api.Infrastructure.HealthCheckResponseWriter.WriteJsonAsync

@@ -9,8 +9,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\TrainingProject.Web.Common\TrainingProject.Web.Common.csproj"/>
-        <ProjectReference Include="..\TrainingProject.Contracts\TrainingProject.Contracts.csproj"/>
+        <ProjectReference Include="..\TrainingProject.Web.Common\TrainingProject.Web.Common.csproj" />
+        <ProjectReference Include="..\TrainingProject.Contracts\TrainingProject.Contracts.csproj" />
+        <ProjectReference Include="..\TrainingProject.ServiceDefaults\TrainingProject.ServiceDefaults.csproj" />
     </ItemGroup>
 
 </Project>

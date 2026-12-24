@@ -1,0 +1,48 @@
+var builder = DistributedApplication.CreateBuilder(args);
+
+// SQL Server + DefaultConnection database. The database resource name is
+// "DefaultConnection" so Aspire injects ConnectionStrings__DefaultConnection
+// into every consumer, matching what TrainingProject.Api reads via
+// GetConnectionString("DefaultConnection"). Container lifetime persists so
+// EF migrations and seed data survive restarts during development.
+var sql = builder.AddSqlServer("sql")
+    .WithLifetime(ContainerLifetime.Persistent);
+var trainingDb = sql.AddDatabase("DefaultConnection");
+
+// Azure Service Bus emulator with topic + subscriptions matching the Api's
+// production topology. Without these declared, the emulator container fails
+// to boot and WaitFor(serviceBus) deadlocks downstream consumers. Mirrors
+// docs/service-bus-emulator-config.json.
+var serviceBus = builder.AddAzureServiceBus("ServiceBus")
+    .RunAsEmulator();
+var trainingEvents = serviceBus.AddServiceBusTopic("training-events");
+trainingEvents.AddServiceBusSubscription("training-result-notification");
+trainingEvents.AddServiceBusSubscription("training-certificate");
+
+// Azurite blob storage emulator for certificate PDFs.
+var storage = builder.AddAzureStorage("storage")
+    .RunAsEmulator();
+var blobs = storage.AddBlobs("BlobStorage");
+
+// Note: a Redis container integration (Aspire.Hosting.Redis) exists but is
+// not wired here because the Api's Cache:Mode defaults to "None" and the
+// solution does not require distributed cache for local Aspire dev. Add
+// .WithReference(redis) and Cache:Mode=Redis env override if needed later.
+
+var api = builder.AddDotnetProject("api", "../TrainingProject.Api/TrainingProject.Api.csproj")
+    .WithReference(trainingDb)
+    .WaitFor(trainingDb)
+    .WithReference(serviceBus)
+    .WaitFor(serviceBus)
+    .WithReference(blobs)
+    .WaitFor(blobs);
+
+builder.AddDotnetProject("web", "../TrainingProject.Web/TrainingProject.Web.csproj")
+    .WithReference(api)
+    .WaitFor(api);
+
+builder.AddDotnetProject("admin", "../TrainingProject.Web.Admin/TrainingProject.Web.Admin.csproj")
+    .WithReference(api)
+    .WaitFor(api);
+
+builder.Build().Run();
