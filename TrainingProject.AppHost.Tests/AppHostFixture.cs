@@ -2,8 +2,6 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Http;
-using Microsoft.Extensions.Http.Resilience;
 
 namespace TrainingProject.AppHost.Tests;
 
@@ -37,9 +35,10 @@ public sealed class AppHostFixture : IAsyncLifetime
                 .CreateAsync<Projects.TrainingProject_AppHost>();
 
             // Dev HTTPS cert isn't trusted on Linux CI runners; accept
-            // self-signed for the test HttpClient only. Also wrap in
-            // standard resilience so transient 5xx during cold start
-            // don't fail the smoke tests.
+            // self-signed for the test HttpClient only. Standard resilience
+            // deliberately NOT added here: its 30s TotalRequestTimeout bit
+            // Api /health during cold start (DB + Service Bus health checks
+            // first run). Tests use their own retry-with-backoff loop.
             builder.Services.ConfigureHttpClientDefaults(clientBuilder =>
             {
                 clientBuilder.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
@@ -47,7 +46,6 @@ public sealed class AppHostFixture : IAsyncLifetime
                     ServerCertificateCustomValidationCallback =
                         HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
                 });
-                clientBuilder.AddStandardResilienceHandler();
             });
 
             App = await builder.BuildAsync();

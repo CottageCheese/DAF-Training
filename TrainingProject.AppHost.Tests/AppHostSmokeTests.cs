@@ -10,6 +10,10 @@ namespace TrainingProject.AppHost.Tests;
 [Collection("AppHost")]
 public class AppHostSmokeTests
 {
+    private static readonly TimeSpan HealthPollBudget = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan HealthPollInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PerAttemptTimeout = TimeSpan.FromSeconds(30);
+
     private readonly AppHostFixture _fixture;
 
     public AppHostSmokeTests(AppHostFixture fixture)
@@ -22,8 +26,7 @@ public class AppHostSmokeTests
     {
         Skip.IfNot(_fixture.Started, $"AppHost not started: {_fixture.StartupError}");
 
-        var httpClient = _fixture.App!.CreateHttpClient("api");
-        var response = await httpClient.GetAsync("/health");
+        var response = await PollAsync("api", "/health");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -33,11 +36,8 @@ public class AppHostSmokeTests
     {
         Skip.IfNot(_fixture.Started, $"AppHost not started: {_fixture.StartupError}");
 
-        var httpClient = _fixture.App!.CreateHttpClient("web");
-        var response = await httpClient.GetAsync("/");
+        var response = await PollAsync("web", "/");
 
-        // Anonymous root may redirect to login; either way the frontend
-        // is reachable and service discovery resolved.
         ((int)response.StatusCode).Should().BeLessThan(500);
     }
 
@@ -46,8 +46,7 @@ public class AppHostSmokeTests
     {
         Skip.IfNot(_fixture.Started, $"AppHost not started: {_fixture.StartupError}");
 
-        var httpClient = _fixture.App!.CreateHttpClient("admin");
-        var response = await httpClient.GetAsync("/");
+        var response = await PollAsync("admin", "/");
 
         ((int)response.StatusCode).Should().BeLessThan(500);
     }
@@ -59,5 +58,39 @@ public class AppHostSmokeTests
         // Fixture.InitializeAsync waits for sql, ServiceBus, storage, api,
         // web, admin before Started flips true. Reaching this assertion
         // proves every resource started cleanly.
+    }
+
+    // Reaching the "Running" resource state only guarantees the dotnet
+    // process is listening — EF migrations, seeding, and the custom
+    // Api health check (which pings DB + Service Bus) can still be
+    // warming up. Poll until a 2xx/3xx arrives or the budget elapses.
+    private async Task<HttpResponseMessage> PollAsync(string resource, string path)
+    {
+        var httpClient = _fixture.App!.CreateHttpClient(resource);
+        var deadline = DateTime.UtcNow + HealthPollBudget;
+        Exception? lastError = null;
+
+        while (DateTime.UtcNow < deadline)
+        {
+            using var attemptCts = new CancellationTokenSource(PerAttemptTimeout);
+            try
+            {
+                var response = await httpClient.GetAsync(path, attemptCts.Token);
+                if ((int)response.StatusCode < 500)
+                {
+                    return response;
+                }
+                response.Dispose();
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
+            }
+
+            await Task.Delay(HealthPollInterval);
+        }
+
+        throw new TimeoutException(
+            $"Resource '{resource}' did not respond with < 500 at {path} within {HealthPollBudget}. Last error: {lastError?.Message}");
     }
 }
