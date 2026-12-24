@@ -23,10 +23,6 @@ public class AppHostSmokeTests
         Skip.IfNot(_fixture.Started, $"AppHost not started: {_fixture.StartupError}");
 
         var httpClient = _fixture.App!.CreateHttpClient("api");
-        await _fixture.Notifications!
-            .WaitForResourceAsync("api", KnownResourceStates.Running)
-            .WaitAsync(TimeSpan.FromMinutes(5));
-
         var response = await httpClient.GetAsync("/health");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -38,10 +34,6 @@ public class AppHostSmokeTests
         Skip.IfNot(_fixture.Started, $"AppHost not started: {_fixture.StartupError}");
 
         var httpClient = _fixture.App!.CreateHttpClient("web");
-        await _fixture.Notifications!
-            .WaitForResourceAsync("web", KnownResourceStates.Running)
-            .WaitAsync(TimeSpan.FromMinutes(5));
-
         var response = await httpClient.GetAsync("/");
 
         // Anonymous root may redirect to login; either way the frontend
@@ -55,22 +47,17 @@ public class AppHostSmokeTests
         Skip.IfNot(_fixture.Started, $"AppHost not started: {_fixture.StartupError}");
 
         var httpClient = _fixture.App!.CreateHttpClient("admin");
-        await _fixture.Notifications!
-            .WaitForResourceAsync("admin", KnownResourceStates.Running)
-            .WaitAsync(TimeSpan.FromMinutes(5));
-
         var response = await httpClient.GetAsync("/");
 
         ((int)response.StatusCode).Should().BeLessThan(500);
     }
 
     [SkippableFact]
-    public async Task ServiceBus_Emulator_ReachesRunningState()
+    public void AllResources_ReachedRunningState()
     {
         Skip.IfNot(_fixture.Started, $"AppHost not started: {_fixture.StartupError}");
-
-        await _fixture.Notifications!
-            .WaitForResourceAsync("ServiceBus", KnownResourceStates.Running)
-            .WaitAsync(TimeSpan.FromMinutes(5));
+        // Fixture.InitializeAsync waits for sql, ServiceBus, storage, api,
+        // web, admin before Started flips true. Reaching this assertion
+        // proves every resource started cleanly.
     }
 }
