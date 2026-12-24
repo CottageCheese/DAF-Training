@@ -39,7 +39,14 @@ var api = builder.AddDotnetProject("api", "../TrainingProject.Api/TrainingProjec
     .WithReference(serviceBus)
     .WaitFor(serviceBus)
     .WithReference(blobs)
-    .WaitFor(blobs);
+    .WaitFor(blobs)
+    // Api Program.cs rejects startup when JwtSettings:SecretKey < 32 chars or
+    // contains "REPLACE". appsettings.json ships with a REPLACE_ME placeholder
+    // so local dev pulls the real key from user-secrets / env — Aspire runs
+    // (local + CI smoke) have no user-secrets, so inject an ephemeral key.
+    // Not a real secret: Aspire-only JWTs are signed with this and never leave
+    // the dev/test host.
+    .WithEnvironment("JwtSettings__SecretKey", "aspire-local-dev-only-key-not-a-real-secret-please");
 
 builder.AddDotnetProject("web", "../TrainingProject.Web/TrainingProject.Web.csproj")
     .WithReference(api)
