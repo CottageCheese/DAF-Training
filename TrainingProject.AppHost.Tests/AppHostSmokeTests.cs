@@ -69,7 +69,11 @@ public class AppHostSmokeTests
     // warming up. Poll until a 2xx/3xx arrives or the budget elapses.
     private async Task<HttpResponseMessage> PollAsync(string resource, string path)
     {
-        var httpClient = _fixture.App!.CreateHttpClient(resource);
+        // Explicit "http" endpoint: Api's launchSettings lists https first, and
+        // the Aspire test HttpClient handler isn't guaranteed to pick up the
+        // apphost-scope dev-cert bypass on Linux CI runners — plain HTTP
+        // sidesteps the TLS handshake altogether.
+        var httpClient = _fixture.App!.CreateHttpClient(resource, "http");
         var deadline = DateTime.UtcNow + HealthPollBudget;
         Exception? lastError = null;
 
