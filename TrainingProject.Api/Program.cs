@@ -274,6 +274,7 @@ if (!app.Environment.IsEnvironment("Testing")
 }
 app.UseCors();
 app.UseAuthentication();
+app.UseBaggageFromUser();
 app.UseAuthorization();
 app.MapControllers();
 // Custom health endpoints: use project-specific JSON response writer. These

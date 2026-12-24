@@ -10,8 +10,11 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using System.Diagnostics;
 using Serilog;
+using Serilog.Core;
 using Serilog.Enrichers.Span;
+using Serilog.Events;
 using Serilog.Exceptions;
 
 namespace Microsoft.Extensions.Hosting;
@@ -57,6 +60,7 @@ public static class Extensions
             .Enrich.WithMachineName()
             .Enrich.WithEnvironmentName()
             .Enrich.WithSpan()
+            .Enrich.With<ActivityBaggageEnricher>()
             .Enrich.WithExceptionDetails()
             .Enrich.WithProperty("Service", builder.Environment.ApplicationName)
             .WriteTo.Console(outputTemplate:
@@ -203,5 +207,49 @@ public static class Extensions
         }
 
         return app;
+    }
+
+    public static WebApplication UseBaggageFromUser(this WebApplication app)
+    {
+        // Stamp the authenticated user name onto Activity.Baggage so downstream
+        // services (Service Bus consumers, outbound HTTP) see "user.id" in
+        // their own traces + logs. Azure.Messaging.ServiceBus propagates
+        // W3C traceparent + baggage via ApplicationProperties automatically;
+        // the matching Serilog enricher below surfaces baggage into every
+        // log entry. Run after UseAuthentication so ctx.User is populated.
+        app.Use(async (context, next) =>
+        {
+            var activity = Activity.Current;
+            if (activity is not null)
+            {
+                var userId = context.User?.Identity?.Name;
+                if (!string.IsNullOrEmpty(userId))
+                {
+                    activity.AddBaggage("user.id", userId);
+                }
+            }
+            await next();
+        });
+
+        return app;
+    }
+}
+
+internal sealed class ActivityBaggageEnricher : ILogEventEnricher
+{
+    // Surfaces every baggage entry on the ambient Activity as a log
+    // property. Combined with UseBaggageFromUser, consumer logs on the
+    // far side of a Service Bus publish automatically carry "user.id"
+    // even though the consumer never saw the HTTP request.
+    public void Enrich(LogEvent logEvent, ILogEventPropertyFactory factory)
+    {
+        var baggage = Activity.Current?.Baggage;
+        if (baggage is null) return;
+
+        foreach (var (key, value) in baggage)
+        {
+            if (value is null) continue;
+            logEvent.AddPropertyIfAbsent(factory.CreateProperty(key, value));
+        }
     }
 }
