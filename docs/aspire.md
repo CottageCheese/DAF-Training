@@ -71,7 +71,7 @@ Nothing changed about the per-project `dotnet run` flow — `TrainingProject.Api
 
 ## Health & liveness endpoints
 
-- **Api** keeps its existing `/health` + `/health/messaging` writers (anonymous, custom JSON response via `HealthCheckResponseWriter`) in all environments. It does **not** call `MapDefaultEndpoints()`. These endpoints are intentionally public so that Service Bus / DB health is observable without a token; the response writer omits implementation details. If you need auth-gated variants, add `.RequireAuthorization()` per endpoint.
+- **Api** keeps its existing `/health` + `/health/messaging` writers (anonymous, custom JSON response via `HealthCheckResponseWriter`) in all environments, and now also exposes `/alive` — a shallow liveness probe that only runs the `self` check registered by `AddDefaultHealthChecks` (tag `live`). `/alive` is deliberately independent of the DB + Service Bus admin probes so orchestrators (k8s, ACA, Aspire test harness) can distinguish "process alive" from "dependencies healthy". Api does **not** call `MapDefaultEndpoints()` — these three endpoints are mapped explicitly so prod behaviour matches dev. All three are intentionally public so health is observable without a token; the response writer omits implementation details. If you need auth-gated variants, add `.RequireAuthorization()` per endpoint.
 - **Web** and **Web.Admin** expose `/health` + `/alive` via `MapDefaultEndpoints()`, but **only in the Development environment**. In production neither Web nor Admin has a liveness endpoint — this is deliberate (public health endpoints leak information). If you need prod liveness on Web/Admin, map authenticated endpoints manually.
 
 ## HTTP resilience

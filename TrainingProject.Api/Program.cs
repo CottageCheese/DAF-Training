@@ -286,6 +286,14 @@ app.MapHealthChecks("/health/messaging", new Microsoft.AspNetCore.Diagnostics.He
     Predicate = r => r.Tags.Contains("messaging"),
     ResponseWriter = TrainingProject.Api.Infrastructure.HealthCheckResponseWriter.WriteJsonAsync
 });
+// Shallow liveness: only the "self" check registered by AddDefaultHealthChecks,
+// so container orchestrators (k8s / ACA / Aspire tests) can probe readiness
+// without triggering the DB + Service Bus admin API calls on /health.
+app.MapHealthChecks("/alive", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = r => r.Tags.Contains("live"),
+    ResponseWriter = TrainingProject.Api.Infrastructure.HealthCheckResponseWriter.WriteJsonAsync
+});
 
 app.Run();
 
