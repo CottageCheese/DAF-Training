@@ -1,0 +1,75 @@
+name: Aspire AppHost Tests
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "TrainingProject.AppHost/**"
+      - "TrainingProject.AppHost.Tests/**"
+      - "TrainingProject.ServiceDefaults/**"
+      - ".github/workflows/aspire.yml"
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "TrainingProject.AppHost/**"
+      - "TrainingProject.AppHost.Tests/**"
+      - "TrainingProject.ServiceDefaults/**"
+      - ".github/workflows/aspire.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  aspire-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Install Aspire CLI
+        run: dotnet tool install -g Aspire.Cli --version 17.0.2
+
+      - name: Restore
+        run: dotnet restore TrainingProject.AppHost.Tests/TrainingProject.AppHost.Tests.csproj
+
+      - name: Build
+        run: dotnet build TrainingProject.AppHost.Tests/TrainingProject.AppHost.Tests.csproj --no-restore --configuration Release
+
+      - name: Pre-pull container images
+        run: |
+          docker pull mcr.microsoft.com/mssql/server:2022-latest &
+          docker pull mcr.microsoft.com/azure-messaging/servicebus-emulator:latest &
+          docker pull mcr.microsoft.com/azure-sql-edge:latest &
+          docker pull mcr.microsoft.com/azure-storage/azurite:latest &
+          wait
+        continue-on-error: true
+
+      - name: Test
+        env:
+          ASPIRE_ALLOW_UNSECURED_TRANSPORT: "true"
+        run: dotnet test TrainingProject.AppHost.Tests/TrainingProject.AppHost.Tests.csproj --no-build --configuration Release --filter "Category=Aspire" --logger "trx;LogFileName=aspire.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: aspire-test-results
+          path: "**/aspire.trx"

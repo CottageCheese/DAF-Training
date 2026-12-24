@@ -64,9 +64,10 @@ Nothing changed about the per-project `dotnet run` flow — `TrainingProject.Api
 ## Commit workflow after an Aspire change
 
 1. `dotnet build TrainingProject.sln` — must pass (ignore the 4 Aspire-17.0.2 transitive-CVE NU1903 warnings; they're in Microsoft's package graph).
-2. `dotnet test TrainingProject.sln` — unit + integration tests must pass. Tests do **not** use Aspire; `CustomWebApplicationFactory` still hosts the API via SQLite in-memory.
+2. `dotnet test TrainingProject.sln --filter "Category!=Aspire"` — unit + integration tests must pass. Tests do **not** use Aspire; `CustomWebApplicationFactory` still hosts the API via SQLite in-memory.
 3. `aspire run --project TrainingProject.AppHost` locally — verify dashboard loads, each resource turns green, hit a Web page that round-trips to the Api.
-4. Commit AppHost + ServiceDefaults changes separately from app code changes when possible — makes reverts cleaner if Aspire drift bites CI later.
+4. (Optional, needs Docker) `dotnet test TrainingProject.AppHost.Tests --filter "Category=Aspire"` — boots the AppHost end-to-end and smoke-tests api/web/admin + ServiceBus. CI runs this as a separate `Aspire AppHost Tests` workflow gated on `TrainingProject.AppHost/**` + `TrainingProject.ServiceDefaults/**` paths.
+5. Commit AppHost + ServiceDefaults changes separately from app code changes when possible — makes reverts cleaner if Aspire drift bites CI later.
 
 ## Health & liveness endpoints
 

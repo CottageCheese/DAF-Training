@@ -16,6 +16,7 @@ TrainingProject.sln
 ├── TrainingProject.Domain.Tests/     # xUnit unit tests for domain services (SQLite in-memory)
 ├── TrainingProject.Api.Tests/        # xUnit unit tests for API controllers/services (SQLite in-memory)
 ├── TrainingProject.Tests.Integration/  # xUnit integration tests (HTTP surface)
+├── TrainingProject.AppHost.Tests/     # Aspire.Hosting.Testing smoke tests (Category=Aspire, Docker required)
 └── tests/playwright/             # Playwright + axe-core a11y E2E tests (WCAG 2 AA)
 ```
 
@@ -134,7 +135,7 @@ git config core.hooksPath .githooks
 
 ## Tests
 
-Two test suites:
+Five test suites:
 
 **Domain unit tests** (`TrainingProject.Domain.Tests`) — SQLite in-memory, no HTTP:
 - `DomainTestBase`: wires services + `MemoryCache` directly; `IDisposable`
@@ -146,11 +147,16 @@ Two test suites:
 **Integration tests** (`TrainingProject.Tests.Integration`) — full HTTP stack via `WebApplicationFactory`:
 - `CustomWebApplicationFactory`, `IntegrationTestBase`, `AuthHelper`, `TestDatabaseSeeder`
 
+**Aspire smoke tests** (`TrainingProject.AppHost.Tests`) — `Aspire.Hosting.Testing` boots the AppHost, pulls SQL/Service Bus/Azurite containers, hits `/health` on api/web/admin. Trait `Category=Aspire`, excluded from the main unit workflow via `--filter "Category!=Aspire"`; dedicated `aspire.yml` workflow runs them on AppHost/ServiceDefaults path changes. Docker required.
+
 **Playwright a11y tests** (`tests/playwright`) — WCAG 2 AA scans across MVC + Angular. Requires all four apps running locally. See `tests/playwright/README.md`.
 
 ```bash
-# All .NET tests
-dotnet test TrainingProject.sln
+# All .NET tests EXCEPT Aspire smoke (default local run)
+dotnet test TrainingProject.sln --filter "Category!=Aspire"
+
+# Aspire smoke tests (needs Docker, slow — pulls ~3GB first time)
+dotnet test TrainingProject.AppHost.Tests --filter "Category=Aspire"
 
 # Single project
 dotnet test TrainingProject.Domain.Tests
