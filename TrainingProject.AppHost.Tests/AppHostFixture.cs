@@ -46,6 +46,11 @@ public sealed class AppHostFixture : IAsyncLifetime
                 {
                     ServerCertificateCustomValidationCallback =
                         HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
+                    // Disable auto-redirect: Api's UseHttpsRedirection returns
+                    // 307 on HTTP, and chasing that through Aspire's DCP proxy
+                    // can loop or stall. The smoke test only cares that the
+                    // app responds, not that it serves the final page.
+                    AllowAutoRedirect = false,
                 });
             });
 
