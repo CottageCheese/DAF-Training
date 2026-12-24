@@ -13,8 +13,12 @@ var trainingDb = sql.AddDatabase("DefaultConnection");
 // production topology. Without these declared, the emulator container fails
 // to boot and WaitFor(serviceBus) deadlocks downstream consumers. Mirrors
 // docs/service-bus-emulator-config.json.
+// AMQP host port pinned to 5672 to dodge Windows' Hyper-V/WSL/Docker TCP
+// exclusion ranges in the dynamic (49152+) range, which crash DCP's port
+// allocator with "Service ServiceBus-emulatorhealth should have valid
+// address at this point".
 var serviceBus = builder.AddAzureServiceBus("ServiceBus")
-    .RunAsEmulator();
+    .RunAsEmulator(e => e.WithHostPort(5672));
 var trainingEvents = serviceBus.AddServiceBusTopic("training-events");
 trainingEvents.AddServiceBusSubscription("training-result-notification");
 trainingEvents.AddServiceBusSubscription("training-certificate");

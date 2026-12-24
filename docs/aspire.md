@@ -83,3 +83,9 @@ ServiceDefaults wires service discovery onto every `HttpClient` globally but **d
 - **`Aspire.AppHost.Sdk` is marked obsolete (ASPIRE012)** in 17.0.2 but required for DCP path resolution. Keep the `<Sdk Name="Aspire.AppHost.Sdk" Version="17.0.2" />` import until Microsoft publishes a working SDK-less migration path.
 - **Transitive CVEs** in Aspire 17.0.2's own graph (`YamlDotNet` 18.1.0, `Microsoft.Bcl.Cryptography` 10.0.15) fire NU1903 on every build. Fix lands when Microsoft publishes 17.0.3+.
 - **Port 1433 conflict** — if you already run `sqledge` or another SQL container on 1433, Aspire's SQL container gets a random host port, but tooling expecting `localhost:1433` will hit the old container. Stop the stray container.
+- **Windows dynamic TCP range collides with Hyper-V/WSL/Docker reservations.** First-run symptom: `aspire run` hangs on *Starting dashboard...* for ~6 min, then crashes with `System.IO.InvalidDataException: Service ServiceBus-emulatorhealth should have valid address at this point` (or `storage-blob`, `storage-table`, etc.). Windows' default ephemeral range `49152–65535` overlaps Docker Desktop / Hyper-V TCP reservations (visible via `netsh int ipv4 show excludedportrange protocol=tcp`), so DCP's random port picks keep hitting reserved ports. Permanent fix — in an **elevated** cmd/PowerShell, move the dynamic range below the reservations:
+  ```
+  netsh int ipv4 set dynamic tcp start=10000 num=20000
+  netsh int ipv4 set dynamic udp start=10000 num=20000
+  ```
+  Verify with `netsh int ipv4 show dynamicport tcp` (should read `Start Port: 10000 / Number of Ports: 20000`). Survives reboot. Running `net stop winnat && net start winnat` only clears current reservations; Docker re-grabs ports on next start.
