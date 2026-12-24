@@ -209,7 +209,8 @@ else
 // are all wired by AddServiceDefaults(). Only the project-specific OutboxDispatchJob
 // Meter needs to be added so its counters flow through the shared metrics pipeline.
 builder.Services.AddOpenTelemetry()
-    .WithMetrics(m => m.AddMeter(OutboxDispatchJob.Meter.Name));
+    .WithMetrics(m => m.AddMeter(OutboxDispatchJob.Meter.Name))
+    .WithTracing(t => t.AddSource(OutboxDispatchJob.ActivitySource.Name));
 
 // Health checks
 builder.Services.AddHealthChecks()

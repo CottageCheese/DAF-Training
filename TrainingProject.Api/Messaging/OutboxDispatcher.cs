@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
@@ -22,6 +23,7 @@ public sealed class OutboxDispatchJob(
     public static readonly EventId PoisonedOutboxRowEventId = new(9001, "OutboxRowPoisoned");
 
     public static readonly Meter Meter = new("TrainingProject.Api.Messaging", "1.0.0");
+    public static readonly ActivitySource ActivitySource = new("TrainingProject.Api.Outbox", "1.0.0");
     private static readonly Counter<long> DispatchedCounter =
         Meter.CreateCounter<long>("outbox.rows.dispatched", unit: "{row}",
             description: "Outbox rows successfully published to Service Bus.");
@@ -48,6 +50,15 @@ public sealed class OutboxDispatchJob(
 
     public async Task<int> DispatchPendingAsync(CancellationToken ct)
     {
+        // Internal span so operators can see batch pacing & backlog depth
+        // alongside the HTTP spans that enqueue rows. Azure.Messaging.
+        // ServiceBus adds its own Producer span inside publisher.Publish*,
+        // and this activity becomes the parent so the resulting trace
+        // reads: outbox.dispatch_batch → outbox.dispatch_row → ServiceBus
+        // Publish → (consumer) ServiceBus Process → downstream work.
+        using var batchActivity = ActivitySource.StartActivity(
+            "outbox.dispatch_batch", ActivityKind.Internal);
+
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var publisher = scope.ServiceProvider.GetRequiredService<ITrainingEventPublisher>();
@@ -74,8 +85,16 @@ public sealed class OutboxDispatchJob(
             .OrderBy(m => m.CreatedAt)
             .ToListAsync(ct);
 
+        batchActivity?.SetTag("outbox.batch.size", batch.Count);
+
         foreach (var row in batch)
         {
+            using var rowActivity = ActivitySource.StartActivity(
+                "outbox.dispatch_row", ActivityKind.Internal);
+            rowActivity?.SetTag("outbox.row.id", row.Id);
+            rowActivity?.SetTag("outbox.event_type", row.EventType);
+            rowActivity?.SetTag("outbox.attempts", row.Attempts);
+
             try
             {
                 switch (row.EventType)
@@ -95,6 +114,7 @@ public sealed class OutboxDispatchJob(
             }
             catch (Exception ex)
             {
+                rowActivity?.SetStatus(ActivityStatusCode.Error, ex.Message);
                 // Transient Service Bus faults (throttling, transient connectivity) must not
                 // burn an attempt — a sustained outage would otherwise poison every row in
                 // the backlog after MaxAttempts polls.

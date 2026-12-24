@@ -60,6 +60,14 @@ public static class Extensions
             .WithTracing(tracing =>
             {
                 tracing.AddSource(serviceName)
+                    // Azure.Messaging.ServiceBus emits Producer/Consumer
+                    // Activities on send + process, and propagates trace
+                    // context via ApplicationProperties — picking these up
+                    // joins outbox dispatch and consumer handlers to the
+                    // originating HTTP trace end-to-end.
+                    .AddSource("Azure.Messaging.ServiceBus")
+                    // EF Core 7+ auto-emits spans on this source.
+                    .AddSource("Microsoft.EntityFrameworkCore")
                     .AddAspNetCoreInstrumentation(o =>
                         o.Filter = context =>
                             !context.Request.Path.StartsWithSegments(HealthEndpointPath)
