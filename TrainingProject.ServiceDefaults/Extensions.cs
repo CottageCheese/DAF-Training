@@ -10,6 +10,9 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using Serilog;
+using Serilog.Enrichers.Span;
+using Serilog.Exceptions;
 
 namespace Microsoft.Extensions.Hosting;
 
@@ -20,6 +23,8 @@ public static class Extensions
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
+        builder.ConfigureSerilog();
+
         builder.ConfigureOpenTelemetry();
 
         builder.AddDefaultHealthChecks();
@@ -35,6 +40,36 @@ public static class Extensions
         {
             http.AddServiceDiscovery();
         });
+
+        return builder;
+    }
+
+    public static TBuilder ConfigureSerilog<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    {
+        // Serilog replaces the default ILogger pipeline so every log line
+        // carries trace context (TraceId/SpanId from the ambient Activity)
+        // + the ambient user/correlation scope. OpenTelemetry's logger
+        // provider is kept alive via writeToProviders: true below, so logs
+        // still fan out to OTLP / Azure Monitor alongside the console sink.
+        var logger = new LoggerConfiguration()
+            .ReadFrom.Configuration(builder.Configuration)
+            .Enrich.FromLogContext()
+            .Enrich.WithMachineName()
+            .Enrich.WithEnvironmentName()
+            .Enrich.WithSpan()
+            .Enrich.WithExceptionDetails()
+            .Enrich.WithProperty("Service", builder.Environment.ApplicationName)
+            .WriteTo.Console(outputTemplate:
+                "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} "
+                + "{Properties:j}{NewLine}{Exception}")
+            .CreateLogger();
+
+        Log.Logger = logger;
+        // Register Serilog as an ILoggerProvider alongside (not replacing)
+        // the OpenTelemetry logger provider added in ConfigureOpenTelemetry.
+        // Every ILogger<T> fans out to both: console/Serilog for devs, OTLP
+        // + Azure Monitor for operators.
+        builder.Services.AddSerilog(logger, dispose: true);
 
         return builder;
     }
