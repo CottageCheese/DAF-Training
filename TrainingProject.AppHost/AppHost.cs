@@ -46,7 +46,12 @@ var api = builder.AddDotnetProject("api", "../TrainingProject.Api/TrainingProjec
     // (local + CI smoke) have no user-secrets, so inject an ephemeral key.
     // Not a real secret: Aspire-only JWTs are signed with this and never leave
     // the dev/test host.
-    .WithEnvironment("JwtSettings__SecretKey", "aspire-local-dev-only-key-not-a-real-secret-please");
+    .WithEnvironment("JwtSettings__SecretKey", "aspire-local-dev-only-key-not-a-real-secret-please")
+    // SeedData throws at startup when AdminSettings:Password is missing;
+    // appsettings.json ships it empty so local dev pulls from user-secrets.
+    // Aspire runs (local + CI) have no user-secrets, so inject the default
+    // dev admin credential. Matches CLAUDE.md seeded admin convention.
+    .WithEnvironment("AdminSettings__Password", "Admin123!");
 
 builder.AddDotnetProject("web", "../TrainingProject.Web/TrainingProject.Web.csproj")
     .WithReference(api)
