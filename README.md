@@ -84,4 +84,5 @@ Tests run against SQLite in-memory.
 - [docs/redis-caching.md](docs/redis-caching.md) — optional Redis cache
 - [docs/service-bus.md](docs/service-bus.md) — optional Azure Service Bus
 - [docs/observability.md](docs/observability.md) — traces/logs/metrics pipeline, user-id baggage, exporters
+- [docs/dlq-runbook.md](docs/dlq-runbook.md) — poisoned outbox + Service Bus DLQ operator runbook
 - [docs/tests/overview.md](docs/tests/overview.md) — test suite guide
