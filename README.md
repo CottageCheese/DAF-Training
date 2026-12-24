@@ -83,4 +83,5 @@ Tests run against SQLite in-memory.
 - [docs/azure-deployment.md](docs/azure-deployment.md) — manually triggered Azure deployment setup
 - [docs/redis-caching.md](docs/redis-caching.md) — optional Redis cache
 - [docs/service-bus.md](docs/service-bus.md) — optional Azure Service Bus
+- [docs/observability.md](docs/observability.md) — traces/logs/metrics pipeline, user-id baggage, exporters
 - [docs/tests/overview.md](docs/tests/overview.md) — test suite guide
