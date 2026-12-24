@@ -23,8 +23,13 @@ builder.Services.AddWebCommonServices(
 var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"]
                  ?? throw new InvalidOperationException("ApiSettings:BaseUrl is not configured.");
 
+// Standard resilience: retry on 5xx/408/HttpRequestException + circuit breaker +
+// 30s total timeout. 401 is NOT transient so passes through to ApiClientBase's
+// refresh-and-retry flow intact. The refresh endpoint call (POST /api/auth/refresh)
+// also benefits from retries since it uses the same HttpClient.
 builder.Services.AddHttpClient<IAdminApiClient, AdminApiClient>(
-    client => { client.BaseAddress = new Uri(apiBaseUrl); });
+        client => { client.BaseAddress = new Uri(apiBaseUrl); })
+    .AddStandardResilienceHandler();
 
 // Register IAuthApiClient pointing to same instance as IAdminApiClient
 builder.Services.AddScoped<IAuthApiClient>(
