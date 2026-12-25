@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using System.Security.Claims;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.ServiceDiscovery;
@@ -186,7 +187,11 @@ public static class Extensions
             };
             opts.EnrichDiagnosticContext = (diag, ctx) =>
             {
-                diag.Set("UserId", ctx.User?.Identity?.Name ?? "anonymous");
+                // Prefer NameIdentifier (JWT sub / Identity GUID) over Identity.Name:
+                // the latter is DisplayName on the MVC cookie principal and
+                // email on the API JWT principal, both PII. UserId lands on
+                // every request log line + fans out to OTLP / Azure Monitor.
+                diag.Set("UserId", ctx.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "anonymous");
                 diag.Set("ClientIp", ctx.Connection.RemoteIpAddress?.ToString() ?? "-");
                 diag.Set("UserAgent", ctx.Request.Headers.UserAgent.ToString());
             };
@@ -216,18 +221,24 @@ public static class Extensions
 
     public static WebApplication UseBaggageFromUser(this WebApplication app)
     {
-        // Stamp the authenticated user name onto Activity.Baggage so downstream
+        // Stamp the authenticated user id onto Activity.Baggage so downstream
         // services (Service Bus consumers, outbound HTTP) see "user.id" in
         // their own traces + logs. Azure.Messaging.ServiceBus propagates
         // W3C traceparent + baggage via ApplicationProperties automatically;
         // the matching Serilog enricher below surfaces baggage into every
         // log entry. Run after UseAuthentication so ctx.User is populated.
+        //
+        // Use NameIdentifier (JWT `sub` / AspNet Identity GUID), NEVER
+        // Identity.Name — on the Web MVC cookie principal Name is
+        // DisplayName, on the API JWT principal it can be email. Baggage
+        // is exported via OTLP and Azure Monitor and written to every log
+        // line, so a name/email here is a PII leak on every request.
         app.Use(async (context, next) =>
         {
             var activity = Activity.Current;
             if (activity is not null)
             {
-                var userId = context.User?.Identity?.Name;
+                var userId = context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 if (!string.IsNullOrEmpty(userId))
                 {
                     activity.AddBaggage("user.id", userId);

@@ -57,7 +57,9 @@ The `TrainingProject.Training` Meter is registered in `ConfigureOpenTelemetry` v
 4. Consumer `ProcessMessage` creates a child Activity with the inherited baggage.
 5. `ActivityBaggageEnricher` surfaces `user.id` as a log property on every log line written during the consumer's work.
 
-Net effect: you can filter Application Insights / Grafana logs by `user.id = <name>` and see the entire chain — HTTP request, outbox dispatch, consumer processing, certificate issuance — in one slice.
+`user.id` is the stable `NameIdentifier` claim (JWT `sub` / AspNet Identity GUID) — **never** `Identity.Name`, which is DisplayName on the MVC cookie principal and email on the API JWT principal. Baggage is exported via OTLP and Azure Monitor, so emitting a name/email here would leak PII on every request.
+
+Net effect: filter Application Insights / Grafana logs by `user.id = <guid>` to see the entire chain — HTTP request, outbox dispatch, consumer processing, certificate issuance — in one slice. Join to `AspNetUsers.Id` in SQL if you need the human-readable identity.
 
 ## Exporters
 
