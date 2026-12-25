@@ -8,7 +8,10 @@
     <header class="page-head">
         <div>
             <h1>Dead-letter: @subscription</h1>
-            <p class="sub">@Model.Count message(s) in DLQ (top 50 shown)</p>
+            <p class="sub">
+                @Model.Count message(s) in DLQ (top 50 shown)
+                · <a href="https://github.com/CottageCheese/DAF-Training/blob/main/docs/dlq-runbook.md" target="_blank" rel="noopener">Runbook</a>
+            </p>
         </div>
         <div>
             <a asp-action="Health" class="btn btn-outline-secondary">Back to health</a>

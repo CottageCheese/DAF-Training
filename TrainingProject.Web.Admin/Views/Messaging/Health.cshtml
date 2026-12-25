@@ -10,6 +10,7 @@
             <p class="sub">
                 @if (Model.ServiceBusEnabled) { <span>Service Bus connected</span> }
                 else { <span>Service Bus not configured</span> }
+                · <a href="https://github.com/CottageCheese/DAF-Training/blob/main/docs/dlq-runbook.md" target="_blank" rel="noopener">Runbook</a>
                 · <span>auto-refresh: <span data-refresh-countdown>30s</span></span>
                 <button type="button" id="refresh-toggle" class="btn btn-sm btn-outline-secondary" aria-pressed="true">Pause</button>
                 <span id="refresh-status" class="visually-hidden" aria-live="polite" role="status"></span>
