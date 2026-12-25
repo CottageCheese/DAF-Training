@@ -34,13 +34,18 @@ public abstract class ApiClientBase : IAuthApiClient
 
     public async Task<ApiResult<AuthTokens>> LoginAsync(string email, string password)
     {
-        var response = await Http.PostAsJsonAsync("api/auth/login",
-            new { email, password });
+        var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/login")
+        {
+            Content = JsonContent.Create(new { email, password })
+        };
+        var response = await SendSafelyAsync(Http, request);
 
         if (!response.IsSuccessStatusCode)
         {
-            var error = await GetErrorMessage(response);
-            return new ApiResult<AuthTokens>(null, false, error ?? "Invalid email or password.");
+            var error = response.StatusCode == HttpStatusCode.ServiceUnavailable
+                ? "The server is unavailable. Please try again shortly."
+                : await GetErrorMessage(response) ?? "Invalid email or password.";
+            return new ApiResult<AuthTokens>(null, false, error);
         }
 
         var tokens = await ReadAuthResponse(response);
@@ -50,13 +55,18 @@ public abstract class ApiClientBase : IAuthApiClient
 
     public async Task<ApiResult<AuthTokens>> RegisterAsync(string email, string password, string displayName)
     {
-        var response = await Http.PostAsJsonAsync("api/auth/register",
-            new { email, password, displayName });
+        var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/register")
+        {
+            Content = JsonContent.Create(new { email, password, displayName })
+        };
+        var response = await SendSafelyAsync(Http, request);
 
         if (!response.IsSuccessStatusCode)
         {
-            var error = await GetErrorMessage(response);
-            return new ApiResult<AuthTokens>(null, false, error ?? "Registration failed.");
+            var error = response.StatusCode == HttpStatusCode.ServiceUnavailable
+                ? "The server is unavailable. Please try again shortly."
+                : await GetErrorMessage(response) ?? "Registration failed.";
+            return new ApiResult<AuthTokens>(null, false, error);
         }
 
         var tokens = await ReadAuthResponse(response);
@@ -72,7 +82,7 @@ public abstract class ApiClientBase : IAuthApiClient
         if (accessToken is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
-        await Http.SendAsync(request);
+        await SendSafelyAsync(Http, request);
     }
 
     // Core send with Bearer + 401 retry
@@ -110,8 +120,42 @@ public abstract class ApiClientBase : IAuthApiClient
         if (token is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        return await client.SendAsync(request);
+        return await SendSafelyAsync(client, request);
     }
+
+    // Convert transport/resilience failures into synthetic HTTP responses so
+    // every caller can stay on the response-status code path (and surface a
+    // clean "server unavailable" message instead of propagating a raw
+    // BrokenCircuitException / HttpRequestException up to the error page).
+    // The 503 synthesis also means TryRefreshAsync's `!IsSuccessStatusCode`
+    // path still fires, so a transient outage never leaves the user with a
+    // 500 when a clean re-auth prompt is the right outcome.
+    private static async Task<HttpResponseMessage> SendSafelyAsync(HttpClient client, HttpRequestMessage request)
+    {
+        try
+        {
+            return await client.SendAsync(request);
+        }
+        catch (TaskCanceledException)
+        {
+            return new HttpResponseMessage(HttpStatusCode.GatewayTimeout);
+        }
+        catch (HttpRequestException)
+        {
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }
+        catch (Exception ex) when (IsPollyRejection(ex))
+        {
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }
+    }
+
+    // StandardResilienceHandler throws Polly-rooted exceptions
+    // (BrokenCircuitException, IsolatedCircuitException, TimeoutRejectedException)
+    // when the pipeline rejects a request. Match by namespace to avoid taking
+    // a direct Polly package dependency on this shared library.
+    private static bool IsPollyRejection(Exception ex)
+        => ex.GetType().Namespace?.StartsWith("Polly", StringComparison.Ordinal) == true;
 
     private async Task ProactiveRefreshIfNeededAsync()
     {
@@ -135,9 +179,15 @@ public abstract class ApiClientBase : IAuthApiClient
             var refreshToken = _tokenStorage.GetRefreshToken();
             if (string.IsNullOrEmpty(refreshToken)) return false;
 
-            // Direct call — does NOT go through SendWithAuthAsync to avoid recursion
-            var response = await Http.PostAsJsonAsync("api/auth/refresh",
-                new { refreshToken });
+            // Direct call — does NOT go through SendWithAuthAsync to avoid recursion.
+            // Synthetic 503 on transport/circuit failure falls through the same
+            // "return false" branch, so an outage during refresh degrades to a
+            // normal re-auth prompt instead of an unhandled exception.
+            var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh")
+            {
+                Content = JsonContent.Create(new { refreshToken })
+            };
+            var response = await SendSafelyAsync(Http, request);
 
             if (!response.IsSuccessStatusCode) return false;
 
