@@ -1,0 +1,118 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {"type": "grafana", "uid": "-- Grafana --"},
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "graphTooltip": 0,
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}]}}},
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "id": 1,
+      "options": {"colorMode": "background", "graphMode": "area"},
+      "targets": [{"expr": "sum(increase(outbox_rows_poisoned_total[1h]))", "refId": "A"}],
+      "title": "Poisoned rows (last 1h)",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "short"}},
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "id": 2,
+      "targets": [{"expr": "sum(rate(outbox_rows_dispatched_total[5m]))", "refId": "A"}],
+      "title": "Dispatch rate (rows/s)",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "short"}},
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "id": 3,
+      "targets": [{"expr": "sum by (subscription) (rate(dlq_messages_replayed_total[5m]))", "legendFormat": "{{subscription}}", "refId": "A"}],
+      "title": "DLQ replay rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "short"}},
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "id": 4,
+      "targets": [{"expr": "sum(rate(dlq_messages_replay_failed_total[5m]))", "refId": "A"}],
+      "title": "Replay failures",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "ops"}},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "id": 5,
+      "targets": [{"expr": "sum by (event_type) (rate(outbox_rows_dispatched_total[5m]))", "legendFormat": "{{event_type}}", "refId": "A"}],
+      "title": "Outbox dispatch rate by event_type",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "ops"}},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "id": 6,
+      "targets": [
+        {"expr": "sum by (event_type) (rate(outbox_rows_failed_total{transient=\"False\"}[5m]))", "legendFormat": "{{event_type}} (terminal)", "refId": "A"},
+        {"expr": "sum by (event_type) (rate(outbox_rows_failed_total{transient=\"True\"}[5m]))", "legendFormat": "{{event_type}} (transient)", "refId": "B"}
+      ],
+      "title": "Outbox failures by event_type + transient",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "short"}},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "id": 7,
+      "targets": [
+        {"expr": "sum(increase(outbox_rows_retried_total[1h]))", "legendFormat": "retried", "refId": "A"},
+        {"expr": "sum(increase(outbox_rows_discarded_total[1h]))", "legendFormat": "discarded", "refId": "B"}
+      ],
+      "title": "Admin actions on outbox (1h windows)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "fieldConfig": {"defaults": {"unit": "ops"}},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "id": 8,
+      "targets": [
+        {"expr": "sum by (passed) (rate(training_attempts_completed_total[5m]))", "legendFormat": "passed={{passed}}", "refId": "A"},
+        {"expr": "sum(rate(training_certificates_issued_total[5m]))", "legendFormat": "certificates issued", "refId": "B"}
+      ],
+      "title": "Training outcomes + certificate issuance",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["messaging", "outbox", "dlq", "training"],
+  "templating": {
+    "list": [
+      {
+        "label": "Prometheus datasource",
+        "name": "DS_PROMETHEUS",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  },
+  "time": {"from": "now-6h", "to": "now"},
+  "title": "DAF-Training: Messaging & Outbox",
+  "uid": "daf-training-messaging",
+  "version": 1
+}

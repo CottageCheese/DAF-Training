@@ -68,6 +68,10 @@ Both exporters are **gated on config**; with neither set, OTEL buffers in-proces
 
 When **both** are configured, every signal double-exports. That's intentional for Aspire-in-Azure scenarios (Aspire dashboard via OTLP + App Insights for prod) but burns ingestion cost in local dev — check your config before leaving both on.
 
+## Dashboards
+
+Pre-built queries + Grafana panel JSON for the outbox/DLQ/training counters live in [docs/dashboards](dashboards/). Covers both Prometheus-scraped OTLP and Azure Monitor / Application Insights KQL.
+
 ## Adding a new signal
 
 - **New counter/histogram:** add it to `TrainingMetrics.cs`. The Meter is already registered with OTEL, so no ServiceDefaults change is needed.

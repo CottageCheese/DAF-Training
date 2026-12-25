@@ -1,0 +1,71 @@
+// =============================================================================
+// Outbox + DLQ KQL pack — Application Insights / Azure Monitor Logs
+// Counters flow from the TrainingProject.Api.Messaging + TrainingProject.Training
+// meters via the AzureMonitor exporter in TrainingProject.ServiceDefaults.
+// =============================================================================
+
+// --- 1. Poisoned-row alert (EventId 9001 transition) -------------------------
+// Wire this as an Azure Monitor alert; severity 1, static threshold count > 0.
+traces
+| where customDimensions.EventId == "9001"
+| where customDimensions.EventName == "OutboxRowPoisoned"
+| project timestamp, message, event_type = customDimensions.event_type,
+          rowId = customDimensions.Id, attempts = customDimensions.Attempts
+| order by timestamp desc
+
+// --- 2. Outbox dispatch throughput (5-min buckets) ---------------------------
+customMetrics
+| where name == "outbox.rows.dispatched"
+| summarize dispatched = sum(valueSum) by bin(timestamp, 5m),
+            event_type = tostring(customDimensions.event_type)
+| render timechart
+
+// --- 3. Non-transient failure rate (the ones that count toward poisoning) ----
+customMetrics
+| where name == "outbox.rows.failed"
+| where customDimensions.transient == "False"
+| summarize failed = sum(valueSum) by bin(timestamp, 5m),
+            event_type = tostring(customDimensions.event_type)
+| render timechart
+
+// --- 4. Admin activity on the outbox -----------------------------------------
+customMetrics
+| where name in ("outbox.rows.retried", "outbox.rows.discarded")
+| summarize count = sum(valueSum) by bin(timestamp, 1h), name,
+            event_type = tostring(customDimensions.event_type)
+| render columnchart
+
+// --- 5. DLQ replay throughput + failure ratio --------------------------------
+customMetrics
+| where name in ("dlq.messages.replayed", "dlq.messages.replay_failed")
+| summarize count = sum(valueSum) by bin(timestamp, 5m), name,
+            subscription = tostring(customDimensions.subscription),
+            mode = tostring(customDimensions.mode)
+| render timechart
+
+// --- 6. Training outcome mix (pass/fail split over last 24h) -----------------
+customMetrics
+| where name == "training.attempts.completed"
+| where timestamp > ago(24h)
+| summarize attempts = sum(valueSum) by passed = tostring(customDimensions.passed),
+                                         mode = tostring(customDimensions.mode)
+
+// --- 7. Certificate issuance by training (24h) -------------------------------
+customMetrics
+| where name == "training.certificates.issued"
+| where timestamp > ago(24h)
+| summarize issued = sum(valueSum) by training = tostring(customDimensions["training.title"])
+| order by issued desc
+
+// --- 8. Outbox dispatch lag — join row create → ServiceBus Publish span ------
+// Needs AppInsights dependency table; the outbox.dispatch_row Activity is an
+// internal span, Publish is a dependency.
+dependencies
+| where name startswith "ServiceBus.Send"
+| extend parentSpan = tostring(customDimensions.parentId)
+| project timestamp, duration, parentSpan,
+          target, resultCode
+| summarize p50 = percentile(duration, 50),
+            p95 = percentile(duration, 95),
+            p99 = percentile(duration, 99) by bin(timestamp, 5m)
+| render timechart
