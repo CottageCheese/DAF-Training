@@ -78,11 +78,33 @@ public abstract class SubscriptionConsumerBase<TEvent> : BackgroundService
             await ProcessAsync(scope.ServiceProvider, evt, ct);
             await args.CompleteMessageAsync(args.Message, ct);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Host shutdown mid-message. Leave the peek-lock to expire so
+            // the broker redelivers after restart — Abandon with a cancelled
+            // token would just throw. Logged at Information so normal
+            // rolling-deploy drains don't look like alerts.
+            _logger.LogInformation(
+                "Shutdown mid-process for {MessageId} in {Consumer}; lock will expire for redelivery",
+                args.Message.MessageId, GetType().Name);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed processing {MessageId} in {Consumer}; abandoning",
                 args.Message.MessageId, GetType().Name);
-            await args.AbandonMessageAsync(args.Message, cancellationToken: ct);
+            try
+            {
+                await args.AbandonMessageAsync(args.Message, cancellationToken: ct);
+            }
+            catch (Exception abandonEx)
+            {
+                // Abandon itself can fail (lock lost, broker closed on shutdown).
+                // Let the lock expire naturally rather than bubbling into
+                // ProcessErrorAsync, which would log the same message twice.
+                _logger.LogWarning(abandonEx,
+                    "Abandon failed for {MessageId} in {Consumer}; lock will expire",
+                    args.Message.MessageId, GetType().Name);
+            }
         }
     }
 
