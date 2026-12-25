@@ -23,6 +23,8 @@ Traces, logs, and metrics are wired through a single `AddServiceDefaults()` call
 
 Serilog is the primary logger (see `ConfigureSerilog`). The provider is registered alongside — not instead of — the OTEL logger provider, so every `ILogger<T>` call fans out to both the console sink and whatever OTEL exporter is configured.
 
+The console template is environment-conditional. In Development it dumps the full `{Properties:j}` blob for local debugging; outside Development it emits only `[Level] TraceId Message` (plus any exception). The compact form matters in containerised prod: stdout is shipped to the platform log driver, so a verbose template pays the storage cost of every enriched event twice (container-log pipeline + OTEL exporter). It also keeps request-log `ClientIp` / `UserAgent` out of container logs — OTEL stays the source of truth for the enriched event.
+
 Enrichers add:
 
 - `WithSpan` — stamps `TraceId` and `SpanId` from the ambient `Activity` onto every log event. This is what joins a log line to its trace in Application Insights / Grafana.

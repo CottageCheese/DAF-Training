@@ -55,6 +55,19 @@ public static class Extensions
         // + the ambient user/correlation scope. OpenTelemetry's logger
         // provider is kept alive via writeToProviders: true below, so logs
         // still fan out to OTLP / Azure Monitor alongside the console sink.
+        // Console template differs by environment:
+        //  - Development: dump full {Properties:j} for local debugging.
+        //  - Non-dev (incl. Production): compact — Message + TraceId only.
+        //    Container stdout still goes to the platform log driver and
+        //    gets shipped to whatever ingests it, so we'd otherwise pay
+        //    for the same enriched event twice (container-log pipeline +
+        //    OTEL exporter). It also keeps request-log ClientIp / UserAgent
+        //    out of the container-log stream — OTEL is still the source
+        //    of truth, with ClientIp attached to the span there.
+        var consoleTemplate = builder.Environment.IsDevelopment()
+            ? "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}"
+            : "[{Timestamp:HH:mm:ss} {Level:u3}] {TraceId} {Message:lj}{NewLine}{Exception}";
+
         var logger = new LoggerConfiguration()
             .ReadFrom.Configuration(builder.Configuration)
             .Enrich.FromLogContext()
@@ -64,9 +77,7 @@ public static class Extensions
             .Enrich.With<ActivityBaggageEnricher>()
             .Enrich.WithExceptionDetails()
             .Enrich.WithProperty("Service", builder.Environment.ApplicationName)
-            .WriteTo.Console(outputTemplate:
-                "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} "
-                + "{Properties:j}{NewLine}{Exception}")
+            .WriteTo.Console(outputTemplate: consoleTemplate)
             .CreateLogger();
 
         Log.Logger = logger;
