@@ -18,4 +18,16 @@
     <PackageReference Include="Aspire.Hosting.SqlServer" Version="17.0.2" />
   </ItemGroup>
 
+  <!--
+    Force-pin transitive dependencies flagged by NU1903 (Aspire 17.0.2 pulls
+    older versions via Azure.Identity + Microsoft.DeploymentTools.Common).
+    Remove once Aspire bumps its own transitive floor past these CVEs.
+      Microsoft.Bcl.Cryptography: GHSA-jhxf-6qff-p2jg
+      YamlDotNet:                 GHSA-r5w3-c3gf-w53h
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+
 </Project>
