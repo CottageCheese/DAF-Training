@@ -31,6 +31,17 @@ builder.Services.AddHttpClient<IAdminApiClient, AdminApiClient>(
         client => { client.BaseAddress = new Uri(apiBaseUrl); })
     .AddStandardResilienceHandler();
 
+// Un-resilient client dedicated to long-poll admin endpoints (DLQ replay).
+// API caps those at 60s wall-clock; standard resilience's 10s AttemptTimeout
+// would retry mid-run and inflate replay counters + audit rows. 90s client
+// Timeout gives headroom above the API cap without being unbounded.
+builder.Services.AddHttpClient(AdminApiClient.LongPollClientName,
+    client =>
+    {
+        client.BaseAddress = new Uri(apiBaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(90);
+    });
+
 // Register IAuthApiClient pointing to same instance as IAdminApiClient
 builder.Services.AddScoped<IAuthApiClient>(
     sp => sp.GetRequiredService<IAdminApiClient>());

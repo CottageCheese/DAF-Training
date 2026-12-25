@@ -77,24 +77,30 @@ public abstract class ApiClientBase : IAuthApiClient
 
     // Core send with Bearer + 401 retry
 
-    protected async Task<HttpResponseMessage?> SendWithAuthAsync(
+    protected Task<HttpResponseMessage?> SendWithAuthAsync(
         HttpMethod method, string url, object? body = null)
+        => SendWithAuthAsync(Http, method, url, body);
+
+    // Overload that targets a caller-supplied HttpClient (e.g. an un-resilient
+    // long-poll client for admin DLQ replay, which exceeds the standard
+    // resilience AttemptTimeout). Refresh still goes through the primary
+    // client — refresh is fast and benefits from retries.
+    protected async Task<HttpResponseMessage?> SendWithAuthAsync(
+        HttpClient client, HttpMethod method, string url, object? body = null)
     {
-        // Proactive: refresh if token expires within 60 seconds
         await ProactiveRefreshIfNeededAsync();
 
-        var response = await BuildAndSend(method, url, body);
+        var response = await BuildAndSend(client, method, url, body);
         if (response.StatusCode != HttpStatusCode.Unauthorized)
             return response;
 
-        // Reactive: refresh once and retry
         var refreshed = await TryRefreshAsync();
-        if (!refreshed) return response; // caller will get 401
+        if (!refreshed) return response;
 
-        return await BuildAndSend(method, url, body);
+        return await BuildAndSend(client, method, url, body);
     }
 
-    private async Task<HttpResponseMessage> BuildAndSend(HttpMethod method, string url, object? body)
+    private async Task<HttpResponseMessage> BuildAndSend(HttpClient client, HttpMethod method, string url, object? body)
     {
         var request = new HttpRequestMessage(method, url);
         if (body is not null)
@@ -104,7 +110,7 @@ public abstract class ApiClientBase : IAuthApiClient
         if (token is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        return await Http.SendAsync(request);
+        return await client.SendAsync(request);
     }
 
     private async Task ProactiveRefreshIfNeededAsync()
