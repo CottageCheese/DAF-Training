@@ -411,13 +411,40 @@ public class AdminMessagingController(
         }
     }
 
-    // Publisher writes JSON (UTF-8); binary bodies would produce replacement chars but
-    // none are expected on this topic.
+    // Publisher writes JSON (UTF-8). Guard against bodies that aren't valid
+    // UTF-8 (something foreign dumped onto the topic, corruption) — a lossy
+    // GetString would fill the preview with U+FFFD and render as mojibake.
+    // Also truncate on a grapheme-cluster boundary so a surrogate pair or
+    // combining mark is never split, which would otherwise render as a
+    // replacement char in the admin table.
+    private const int PreviewMaxChars = 500;
+    private static readonly Encoding Utf8Strict = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
     private static string Preview(byte[] body)
     {
         if (body.Length == 0) return string.Empty;
-        var text = Encoding.UTF8.GetString(body);
-        return text.Length > 500 ? text[..500] + "…" : text;
+
+        string text;
+        try
+        {
+            text = Utf8Strict.GetString(body);
+        }
+        catch (DecoderFallbackException)
+        {
+            return $"[binary, {body.Length} bytes]";
+        }
+
+        if (text.Length <= PreviewMaxChars) return text;
+
+        var enumerator = System.Globalization.StringInfo.GetTextElementEnumerator(text);
+        var end = 0;
+        while (enumerator.MoveNext())
+        {
+            var next = enumerator.ElementIndex + ((string)enumerator.Current).Length;
+            if (next > PreviewMaxChars) break;
+            end = next;
+        }
+        return text[..end] + "…";
     }
 }
 
