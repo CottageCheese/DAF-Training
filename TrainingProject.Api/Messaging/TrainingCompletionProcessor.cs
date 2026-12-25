@@ -25,9 +25,13 @@ public sealed class TrainingCompletionProcessor
     {
         var pct = evt.TotalQuestions > 0 ? (double)evt.Score / evt.TotalQuestions * 100 : 0;
 
+        // Log the stable UserId (AspNet Identity GUID), not UserDisplayName —
+        // this line fans out to OTLP / Azure Monitor via the logger provider,
+        // and DisplayName is PII. The TrainingAuditLog SQL row below keeps the
+        // readable display name for operator review.
         _logger.LogInformation(
-            "RESULT NOTIFICATION — '{User}' completed '{Training}': {Score}/{Total} ({Pct:F1}%)",
-            evt.UserDisplayName, evt.TrainingTitle, evt.Score, evt.TotalQuestions, pct);
+            "RESULT NOTIFICATION — user={UserId} completed '{Training}': {Score}/{Total} ({Pct:F1}%)",
+            evt.UserId, evt.TrainingTitle, evt.Score, evt.TotalQuestions, pct);
 
         var passingThreshold = await _db.Trainings
             .Where(q => q.Id == evt.TrainingId)

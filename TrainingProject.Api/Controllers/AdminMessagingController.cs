@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Azure.Messaging.ServiceBus;
 using Azure.Messaging.ServiceBus.Administration;
@@ -165,7 +166,10 @@ public class AdminMessagingController(
 
         var replayed = 0;
         var failed = 0;
-        var user = User.Identity?.Name ?? "unknown";
+        // NameIdentifier GUID — Identity.Name on the API JWT principal is the
+        // email claim (PII) and would get exported to OTLP/Azure Monitor via
+        // the logger provider. The audit SQL row keeps the readable UserName.
+        var user = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown";
 
         // Bound a single replay-all call: either MaxReplayCount processed or MaxReplayWallClock
         // elapsed, whichever comes first. Prevents an unbounded loop against a poisoned
@@ -247,7 +251,7 @@ public class AdminMessagingController(
         var replayed = 0;
         var failed = 0;
         var found = false;
-        var user = User.Identity?.Name ?? "unknown";
+        var user = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown";
 
         // No SDK API to receive by sequence number on DLQ — we receive in batches and abandon
         // non-matches. Peek above guards against a doomed scan when the target is already gone.
@@ -325,7 +329,7 @@ public class AdminMessagingController(
             new KeyValuePair<string, object?>("event_type", row.EventType));
         logger.LogWarning(
             "Outbox retry reset: user={User} rowId={RowId} eventType={EventType} priorAttempts={PriorAttempts} priorError={PriorError}",
-            User.Identity?.Name ?? "unknown", id, row.EventType, priorAttempts, priorError);
+            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown", id, row.EventType, priorAttempts, priorError);
 
         await WriteAuditAsync("OutboxRetry", $"row:{id}",
             success: true,
@@ -373,7 +377,7 @@ public class AdminMessagingController(
             new KeyValuePair<string, object?>("event_type", row.EventType));
         logger.LogWarning(
             "Outbox row discarded: user={User} rowId={RowId} eventType={EventType} priorError={PriorError}",
-            User.Identity?.Name ?? "unknown", id, row.EventType, priorError);
+            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown", id, row.EventType, priorError);
 
         await WriteAuditAsync("OutboxDiscard", $"row:{id}",
             success: true,
@@ -385,7 +389,7 @@ public class AdminMessagingController(
 
     private async Task WriteAuditAsync(string action, string? target, bool success, string? notes, CancellationToken ct)
     {
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
         var userName = User.Identity?.Name ?? "unknown";
         db.AdminActionAuditLogs.Add(new AdminActionAuditLog
         {
