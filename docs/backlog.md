@@ -43,9 +43,8 @@ Deferred work with rationale. Updated 2026-12-26.
 - `UserManager.CreateAsync` re-validates uniqueness and returns `IdentityResult.Failed` with `DuplicateUserName`/`DuplicateEmail` before `DbUpdateException` ever fires, so the racing loser used to get 400 (`"Username ... is already taken"`), not 409. Found via `Register_ConcurrentSameEmail_YieldsExactlyOneSuccess_RestConflict`.
 - Fix shipped: map those two error codes to 409 in `AuthController.Register`; `DbUpdateException` path retained as backstop for unique-index violations on other columns.
 
-### Email header injection (certificate email)
-- `message.Subject = $"Your certificate for \"{trainingTitle}\""` stays raw. MailKit likely rejects CR/LF in headers already, but worth an explicit strip.
-- Fix: strip `\r\n` from `trainingTitle` before interpolating into Subject.
+### Email header injection (certificate email) — fixed 2026-12-26
+- `MailKitSmtpEmailSender` now strips CR/LF from `trainingTitle` before interpolating into `Subject`. Covered by `SendCertificateEmailAsync_StripsCrLf_FromTrainingTitleInSubject` (MailHog emulator; asserts no CR/LF in Subject and no `Bcc` header added).
 
 ### Integration tests missing for recent fixes (closed 2026-12-26)
 - `Register_ConcurrentSameEmail_YieldsExactlyOneSuccess_RestConflict` — 8 parallel registers, asserts exactly one 200 and rest 409 (no 400/5xx). Flushed out the Identity-duplicate-as-400 bug above.

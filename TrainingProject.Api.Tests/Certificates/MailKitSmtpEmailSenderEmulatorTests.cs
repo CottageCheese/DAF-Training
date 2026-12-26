@@ -117,6 +117,40 @@ public class MailKitSmtpEmailSenderEmulatorTests : IAsyncLifetime
         body.Should().Contain("&lt;script&gt;");
     }
 
+    [SkippableFact]
+    public async Task SendCertificateEmailAsync_StripsCrLf_FromTrainingTitleInSubject()
+    {
+        Skip.IfNot(_started, "MailHog emulator unavailable");
+
+        var options = Options.Create(new SmtpOptions
+        {
+            Host = "127.0.0.1",
+            Port = _smtpPort,
+            UseSsl = false,
+            FromEmail = "sender@test.local",
+            FromName = "Test Sender"
+        });
+        var sender = new MailKitSmtpEmailSender(options, NullLogger<MailKitSmtpEmailSender>.Instance);
+        var certUri = new Uri("https://example.test/cert.pdf");
+
+        var craftedTitle = "Fire Safety\r\nBcc: attacker@evil.test";
+
+        await sender.SendCertificateEmailAsync(
+            "victim@test.local", "Bob", craftedTitle, certUri);
+
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{_httpPort}") };
+        var messages = await PollForMessages(http, expectedCount: 1);
+
+        messages.Should().HaveCount(1);
+        var headers = messages[0].GetProperty("Content").GetProperty("Headers");
+        var subject = headers.GetProperty("Subject")[0].GetString() ?? "";
+
+        subject.Should().NotContain("\r");
+        subject.Should().NotContain("\n");
+        subject.Should().Contain("Fire SafetyBcc: attacker@evil.test");
+        headers.TryGetProperty("Bcc", out _).Should().BeFalse();
+    }
+
     private static async Task<List<JsonElement>> PollForMessages(HttpClient http, int expectedCount)
     {
         var deadline = DateTime.UtcNow.AddSeconds(15);

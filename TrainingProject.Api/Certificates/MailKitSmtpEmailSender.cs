@@ -25,7 +25,10 @@ public sealed class MailKitSmtpEmailSender : IEmailSender
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(_options.FromName, _options.FromEmail));
         message.To.Add(new MailboxAddress(toName, toEmail));
-        message.Subject = $"Your certificate for \"{trainingTitle}\"";
+        // trainingTitle is admin-supplied free text. MimeKit rejects raw CR/LF
+        // in header values, but strip explicitly so a crafted title can never
+        // smuggle a header (BCC, X-*) via MIME encoding quirks.
+        message.Subject = $"Your certificate for \"{StripHeaderUnsafe(trainingTitle)}\"";
 
         // toName is user-supplied DisplayName and trainingTitle is admin-
         // supplied; neither is sanitised upstream. Encode all three fields
@@ -57,4 +60,7 @@ public sealed class MailKitSmtpEmailSender : IEmailSender
         _logger.LogInformation("Sent certificate email to {ToEmail} via {Host}:{Port}",
             toEmail, _options.Host, _options.Port);
     }
+
+    private static string StripHeaderUnsafe(string value) =>
+        value.Replace("\r", string.Empty).Replace("\n", string.Empty);
 }
