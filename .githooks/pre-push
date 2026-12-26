@@ -14,6 +14,29 @@ ensure_deps() {
     fi
 }
 
+echo "==> gitleaks (staged + recent commits)"
+if command -v gitleaks >/dev/null 2>&1; then
+    # Scan the commits about to be pushed. Falls back to a full working-tree
+    # scan if the remote tracking ref isn't known (first push on a new branch).
+    remote="${1:-origin}"
+    upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)"
+    if [ -n "$upstream" ]; then
+        range="${upstream}..HEAD"
+        (cd "$repo_root" && gitleaks git --log-opts="$range" --config .gitleaks.toml --redact) || {
+            echo "!! gitleaks flagged a secret in $range. Fix before pushing." >&2
+            exit 1
+        }
+    else
+        (cd "$repo_root" && gitleaks dir --config .gitleaks.toml --redact --no-git) || {
+            echo "!! gitleaks flagged a secret in the working tree. Fix before pushing." >&2
+            exit 1
+        }
+    fi
+else
+    echo "==> gitleaks not installed locally — skipping (CI will still run it on push)."
+    echo "    Install: https://github.com/gitleaks/gitleaks/releases or 'winget install gitleaks'."
+fi
+
 echo "==> dotnet format (verify)"
 (cd "$repo_root" && dotnet format TrainingProject.sln --verify-no-changes --no-restore) || {
     echo "!! Formatting issues. Run: dotnet format TrainingProject.sln" >&2
