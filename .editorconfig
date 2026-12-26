@@ -1,0 +1,65 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+trim_trailing_whitespace = true
+
+[*.{cs,csproj,props,targets,json,yml,yaml,md,ts,html,scss,css}]
+indent_size = 4
+
+[*.{json,yml,yaml,md,ts,html,scss,css}]
+indent_size = 2
+
+[*.cs]
+# File-scoped namespaces (used repo-wide already).
+csharp_style_namespace_declarations = file_scoped:warning
+# Prefer var when apparent.
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+# Expression-bodied members for short methods.
+csharp_style_expression_bodied_methods = when_on_single_line:suggestion
+csharp_style_expression_bodied_properties = true:suggestion
+# Pattern matching + is-null.
+csharp_style_prefer_pattern_matching = true:suggestion
+csharp_style_prefer_not_pattern = true:suggestion
+# Using directives outside namespace (matches existing style).
+csharp_using_directive_placement = outside_namespace:warning
+
+# --- Analyzer tuning ---
+
+# CA1848 (use LoggerMessage.Define) — micro-optimisation; the Serilog
+# structured logging pipeline is not the hot path.
+dotnet_diagnostic.CA1848.severity = none
+# CA1852 (seal internal types) — noisy for DTOs / EF entities.
+dotnet_diagnostic.CA1852.severity = suggestion
+# CA2007 (ConfigureAwait) — ASP.NET Core doesn't need it.
+dotnet_diagnostic.CA2007.severity = none
+# CA1707 (underscore in identifiers) — test method names use Given_When_Then style.
+dotnet_diagnostic.CA1707.severity = none
+# CA1515 (make public types internal) — crosses assembly boundaries intentionally.
+dotnet_diagnostic.CA1515.severity = none
+# CA1812 (unused internal class) — EF proxies, DI-registered types trip this.
+dotnet_diagnostic.CA1812.severity = none
+# CA1873 (prefer string.Concat over interpolation) — perf-micro; interpolation reads cleaner.
+dotnet_diagnostic.CA1873.severity = suggestion
+# CA1711 (identifier suffix) — Processor/Collection/etc suffixes are intentional domain naming.
+dotnet_diagnostic.CA1711.severity = suggestion
+# CA1051 (public fields) — demoted; fix opportunistically.
+dotnet_diagnostic.CA1051.severity = suggestion
+
+[**/Migrations/*.cs]
+# EF Core scaffolded migrations — don't fight the generator's style.
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
+dotnet_diagnostic.IDE0161.severity = none
+
+[*Tests/**.cs]
+# Relaxations for test projects — analyzers tuned for production code
+# produce noise against xUnit convention.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA2000.severity = none

@@ -51,7 +51,7 @@ public sealed class OutboxTestFactory : WebApplicationFactory<Program>, IAsyncLi
         {
             var efDescriptors = services.Where(d =>
                 d.ServiceType.FullName is not null &&
-                (d.ServiceType.FullName.StartsWith("Microsoft.EntityFrameworkCore")
+                (d.ServiceType.FullName.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
                  || d.ServiceType == typeof(ApplicationDbContext)
                  || d.ServiceType == typeof(DbContextOptions<ApplicationDbContext>)
                  || d.ServiceType == typeof(DbContextOptions))).ToList();

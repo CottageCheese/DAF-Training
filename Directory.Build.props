@@ -1,0 +1,27 @@
+<Project>
+
+  <!--
+    Repo-wide defaults. Picked up automatically by every csproj below it.
+    Keeps the per-project files focused on PackageReference lists.
+  -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!--
+      Turn on the full Roslyn analyzer pack and enforce code-style rules
+      during build (not just in the IDE). AnalysisMode=Recommended enables
+      the Microsoft-curated subset without the full Latest firehose.
+      TreatWarningsAsErrors is NOT set here — leave off for the first
+      pass, then tighten per project as the warning backlog clears.
+    -->
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- Nullable warnings must block the build — PII bugs are usually nullable mistakes. -->
+    <WarningsAsErrors>Nullable</WarningsAsErrors>
+  </PropertyGroup>
+
+</Project>
