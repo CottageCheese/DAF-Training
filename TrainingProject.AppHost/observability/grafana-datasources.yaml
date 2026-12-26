@@ -4,7 +4,7 @@ datasources:
     type: tempo
     access: proxy
     uid: tempo
-    url: http://tempo:3200
+    url: ${TEMPO_URL}
     isDefault: true
     jsonData:
       tracesToLogsV2:

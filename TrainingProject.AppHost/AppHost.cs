@@ -55,6 +55,11 @@ builder.AddContainer("grafana", "grafana/grafana", "11.3.0")
     .WithEnvironment("GF_AUTH_ANONYMOUS_ENABLED", "true")
     .WithEnvironment("GF_AUTH_ANONYMOUS_ORG_ROLE", "Admin")
     .WithEnvironment("GF_AUTH_DISABLE_LOGIN_FORM", "true")
+    // Grafana provisioning YAML supports $VAR substitution at load time.
+    // Resolve the Tempo URL through Aspire's endpoint reference rather than
+    // hardcoding `http://tempo:3200` so the datasource keeps working if DCP
+    // ever stops publishing resource names onto a shared container network.
+    .WithEnvironment("TEMPO_URL", tempo.GetEndpoint("tempo-http"))
     .WithEndpoint(targetPort: 3000, scheme: "http", name: "http")
     .WaitFor(tempo);
 

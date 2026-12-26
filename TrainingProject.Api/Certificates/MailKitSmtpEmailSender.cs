@@ -23,11 +23,12 @@ public sealed class MailKitSmtpEmailSender : IEmailSender
         string toEmail, string toName, string trainingTitle, Uri certificateUri, CancellationToken ct = default)
     {
         var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(_options.FromName, _options.FromEmail));
-        message.To.Add(new MailboxAddress(toName, toEmail));
-        // trainingTitle is admin-supplied free text. MimeKit rejects raw CR/LF
-        // in header values, but strip explicitly so a crafted title can never
-        // smuggle a header (BCC, X-*) via MIME encoding quirks.
+        // MimeKit encodes mailbox display names (RFC 2047) and rejects raw
+        // CR/LF on write, but strip explicitly on every header-bound field
+        // (toName, FromName, trainingTitle) as defence-in-depth so a crafted
+        // value can never smuggle a header (BCC, X-*) via encoding quirks.
+        message.From.Add(new MailboxAddress(StripHeaderUnsafe(_options.FromName), _options.FromEmail));
+        message.To.Add(new MailboxAddress(StripHeaderUnsafe(toName), toEmail));
         message.Subject = $"Your certificate for \"{StripHeaderUnsafe(trainingTitle)}\"";
 
         // toName is user-supplied DisplayName and trainingTitle is admin-

@@ -37,12 +37,6 @@ else
     echo "    Install: https://github.com/gitleaks/gitleaks/releases or 'winget install gitleaks'."
 fi
 
-echo "==> dotnet format (verify)"
-(cd "$repo_root" && dotnet format TrainingProject.sln --verify-no-changes --no-restore) || {
-    echo "!! Formatting issues. Run: dotnet format TrainingProject.sln" >&2
-    exit 1
-}
-
 verify_npm_ci() {
     local dir="$1"
     echo "==> npm ci --dry-run ($dir)"
@@ -52,8 +46,16 @@ verify_npm_ci() {
     }
 }
 
+# Fast fail: lockfile / peer drift is cheap to detect and expensive to
+# discover in CI, so run before the slower dotnet format step.
 verify_npm_ci "$repo_root/training-angular"
 verify_npm_ci "$repo_root/tests/playwright"
+
+echo "==> dotnet format (verify)"
+(cd "$repo_root" && dotnet format TrainingProject.sln --verify-no-changes --no-restore) || {
+    echo "!! Formatting issues. Run: dotnet format TrainingProject.sln" >&2
+    exit 1
+}
 
 ensure_deps "$repo_root/training-angular"
 
