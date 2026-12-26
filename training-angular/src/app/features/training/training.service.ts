@@ -42,6 +42,11 @@ export class TrainingService {
   }
 
   startTraining(trainingId: number): Observable<TakeTrainingViewModel> {
+    // Drop any prior result before the new attempt POSTs. Without this, a
+    // fast back-nav from /result into a different training can briefly flash
+    // the previous attempt's grade on the result page if the user bounces
+    // back out (the signal is shared across attempts).
+    this._trainingResult$.next(null);
     return this.http.post<TakeTrainingViewModel>(api(`/api/trainings/${trainingId}/start`), {}).pipe(
       tap(training => this._activeTraining$.next(training))
     );

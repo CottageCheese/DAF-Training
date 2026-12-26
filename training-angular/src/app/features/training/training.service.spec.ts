@@ -124,6 +124,20 @@ describe("TrainingService", () => {
       expect(result).toEqual(mockTakeTraining);
       expect(service.activeTraining()).toEqual(mockTakeTraining);
     });
+
+    it("clears any prior trainingResult synchronously before POST", () => {
+      service.submitTraining(10, []).subscribe();
+      httpMock
+        .expectOne((r) => r.url.includes("/api/trainings/attempts/10/submit"))
+        .flush(mockResult);
+      expect(service.trainingResult()).toEqual(mockResult);
+
+      service.startTraining(2).subscribe();
+      expect(service.trainingResult()).toBeNull();
+      httpMock
+        .expectOne((r) => r.url.includes("/api/trainings/2/start"))
+        .flush(mockTakeTraining);
+    });
   });
 
   describe("submitTraining()", () => {
