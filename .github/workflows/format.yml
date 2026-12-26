@@ -38,6 +38,7 @@ jobs:
         run: dotnet format TrainingProject.sln --verify-no-changes --verbosity minimal
 
       - name: Pipeline order guard (UseRateLimiter after UseRouting)
+        id: pipeline-guard
         run: |
           awk '
             FNR == 1 { routing = 0 }
@@ -50,3 +51,28 @@ jobs:
               }
             }
           ' TrainingProject.Api/Program.cs TrainingProject.Web/Program.cs TrainingProject.Web.Admin/Program.cs
+
+  playwright-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: tests/playwright/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: tests/playwright
+
+      - name: Prettier check
+        run: npm run format:check
+        working-directory: tests/playwright
+
+      - name: ESLint
+        run: npm run lint
+        working-directory: tests/playwright
