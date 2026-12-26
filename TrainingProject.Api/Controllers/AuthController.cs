@@ -47,7 +47,21 @@ public class AuthController(
             Email = request.Email,
             DisplayName = request.DisplayName
         };
-        var result = await userManager.CreateAsync(user, request.Password);
+        IdentityResult result;
+        try
+        {
+            // The pre-checks above race against concurrent registrations: two
+            // requests can both see the email + display name as free before
+            // either CreateAsync runs. The unique indexes (AspNetUsers
+            // NormalizedEmail + DisplayName) backstop that, but a raw
+            // DbUpdateException would surface as a 500. Catch and map to 409
+            // so the racing loser sees the same response as a pre-check hit.
+            result = await userManager.CreateAsync(user, request.Password);
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new { message = "An account with that email or display name already exists." });
+        }
 
         if (!result.Succeeded)
             return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
