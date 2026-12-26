@@ -153,9 +153,9 @@ public sealed class OutboxDispatchJob(
                         message: $"Row {row.Id} ({row.EventType}) reached {row.Attempts} failed attempts and will no longer dispatch. Inspect /admin/outbox and replay or discard.",
                         facts: new Dictionary<string, string>
                         {
-                            ["Row id"] = row.Id.ToString(),
+                            ["Row id"] = row.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
                             ["Event type"] = row.EventType,
-                            ["Attempts"] = row.Attempts.ToString(),
+                            ["Attempts"] = row.Attempts.ToString(System.Globalization.CultureInfo.InvariantCulture),
                             // Redact: SQL/Service Bus exceptions can carry server names,
                             // DB names, or connection fragments in Message. Teams webhooks
                             // post to shared channels; full detail stays in the log (correlated

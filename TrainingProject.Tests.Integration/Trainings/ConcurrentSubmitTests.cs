@@ -48,6 +48,6 @@ public class ConcurrentSubmitTests(CustomWebApplicationFactory factory) : Integr
             $"exactly one submit must win; statuses=[{statuses}] answer rows={answerCount}");
         notFoundCount.Should().Be(1,
             $"the loser should 404; statuses=[{statuses}] answer rows={answerCount}");
-        answerCount.Should().Be(Seed.QuestionIds.Count());
+        answerCount.Should().Be(Seed.QuestionIds.Length);
     }
 }

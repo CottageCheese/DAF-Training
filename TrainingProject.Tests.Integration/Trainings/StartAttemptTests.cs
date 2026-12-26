@@ -10,6 +10,9 @@ namespace TrainingProject.Tests.Integration.Trainings;
 [Collection("TrainingTests")]
 public class StartAttemptTests(CustomWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+
+
     [Fact]
     public async Task StartAttempt_PublishedTraining_Returns200WithViewModel()
     {
@@ -32,8 +35,7 @@ public class StartAttemptTests(CustomWebApplicationFactory factory) : Integratio
         var response = await client.PostAsync($"/api/trainings/{Seed.PublishedTrainingId}/start", null);
 
         var raw = await response.Content.ReadAsStringAsync();
-        var model = JsonSerializer.Deserialize<TakeTrainingViewModel>(raw,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var model = JsonSerializer.Deserialize<TakeTrainingViewModel>(raw, JsonOptions);
 
         foreach (var question in model!.Questions) question.Answers.Should().HaveCountGreaterThanOrEqualTo(2);
 

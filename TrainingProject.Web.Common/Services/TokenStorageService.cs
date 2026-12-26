@@ -14,7 +14,7 @@ public class TokenStorageService(IHttpContextAccessor httpContextAccessor) : ITo
     {
         Session.SetString(AccessTokenKey, accessToken);
         Session.SetString(RefreshTokenKey, refreshToken);
-        Session.SetString(ExpiryKey, expiresAt.Ticks.ToString());
+        Session.SetString(ExpiryKey, expiresAt.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     public string? GetAccessToken()

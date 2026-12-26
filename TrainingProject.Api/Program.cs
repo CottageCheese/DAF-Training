@@ -251,11 +251,13 @@ builder.Services.AddHostedService<TrainingProject.Api.Observability.SyntheticPro
 // readiness endpoint (/health/ready); orchestrators probe /alive (self-only)
 // for liveness so the DB + Service Bus + Blob + cache calls below never
 // run on the hot liveness path.
+string[] readyTags = ["ready"];
+string[] readyMessagingTags = ["ready", "messaging"];
 builder.Services.AddHealthChecks()
-    .AddDbContextCheck<ApplicationDbContext>(tags: new[] { "ready" })
-    .AddCheck<MessagingHealthCheck>("messaging", tags: new[] { "ready", "messaging" })
-    .AddCheck<TrainingProject.Api.Infrastructure.BlobStorageHealthCheck>("blobStorage", tags: new[] { "ready" })
-    .AddCheck<TrainingProject.Api.Infrastructure.DistributedCacheHealthCheck>("distributedCache", tags: new[] { "ready" });
+    .AddDbContextCheck<ApplicationDbContext>(tags: readyTags)
+    .AddCheck<MessagingHealthCheck>("messaging", tags: readyMessagingTags)
+    .AddCheck<TrainingProject.Api.Infrastructure.BlobStorageHealthCheck>("blobStorage", tags: readyTags)
+    .AddCheck<TrainingProject.Api.Infrastructure.DistributedCacheHealthCheck>("distributedCache", tags: readyTags);
 
 // Problem Details (RFC 7807)
 builder.Services.AddProblemDetails();

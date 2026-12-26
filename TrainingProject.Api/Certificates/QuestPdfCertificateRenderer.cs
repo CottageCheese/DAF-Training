@@ -49,7 +49,7 @@ public sealed class QuestPdfCertificateRenderer : ICertificateRenderer
                             c.Item().Text(text =>
                             {
                                 text.Span("Issued: ").SemiBold();
-                                text.Span(model.IssuedAt.ToString("dd MMMM yyyy"));
+                                text.Span(model.IssuedAt.ToString("dd MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture));
                             });
                             c.Item().Text(text =>
                             {

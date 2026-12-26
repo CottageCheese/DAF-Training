@@ -111,7 +111,7 @@ public class AdminTrainingService(ApplicationDbContext db, IDistributedCache cac
 
         await db.SaveChangesAsync(ct);
 
-        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey);
+        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey, ct);
         logger.LogInformation("Training {TrainingId} updated", trainingId);
         return MapToDetail(training, hasAttempts);
     }
@@ -141,7 +141,7 @@ public class AdminTrainingService(ApplicationDbContext db, IDistributedCache cac
         db.Remove(training);
         await db.SaveChangesAsync(ct);
 
-        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey);
+        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey, ct);
         logger.LogInformation("Training {TrainingId} deleted", trainingId);
         return true;
     }
@@ -167,7 +167,7 @@ public class AdminTrainingService(ApplicationDbContext db, IDistributedCache cac
         db.Add(question);
         await db.SaveChangesAsync(ct);
 
-        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey);
+        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey, ct);
         logger.LogInformation("Question {QuestionId} added to training {TrainingId}", question.Id, trainingId);
         return MapToQuestion(question);
     }
@@ -204,7 +204,7 @@ public class AdminTrainingService(ApplicationDbContext db, IDistributedCache cac
 
         await db.SaveChangesAsync(ct);
 
-        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey);
+        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey, ct);
         logger.LogInformation("Question {QuestionId} updated", questionId);
         return MapToQuestion(question);
     }
@@ -221,7 +221,7 @@ public class AdminTrainingService(ApplicationDbContext db, IDistributedCache cac
         db.Remove(question);
         await db.SaveChangesAsync(ct);
 
-        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey);
+        await cache.RemoveAsync(TrainingService.ActiveTrainingsCacheKey, ct);
         logger.LogInformation("Question {QuestionId} deleted", questionId);
         return true;
     }

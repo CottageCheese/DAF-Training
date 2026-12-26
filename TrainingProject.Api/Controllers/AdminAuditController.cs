@@ -24,7 +24,7 @@ public class AdminAuditController(ApplicationDbContext db) : ControllerBase
         skip = Math.Clamp(skip, 0, 100_000);
 
         var total = await db.TrainingAuditLogs.CountAsync(ct);
-        Response.Headers["X-Total-Count"] = total.ToString();
+        Response.Headers["X-Total-Count"] = total.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         var entries = await db.TrainingAuditLogs
             .AsNoTracking()
@@ -61,7 +61,7 @@ public class AdminAuditController(ApplicationDbContext db) : ControllerBase
         skip = Math.Clamp(skip, 0, 100_000);
 
         var total = await db.AdminActionAuditLogs.CountAsync(ct);
-        Response.Headers["X-Total-Count"] = total.ToString();
+        Response.Headers["X-Total-Count"] = total.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         var entries = await db.AdminActionAuditLogs
             .AsNoTracking()

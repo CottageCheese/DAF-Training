@@ -73,12 +73,15 @@ public static class Extensions
             .ReadFrom.Configuration(builder.Configuration)
             .Enrich.FromLogContext()
             .Enrich.WithMachineName()
+            // Explicit culture — satisfies CA1305 on the console sink and
+            // pins timestamp formatting to the invariant culture so logs
+            // don't drift when the host locale changes.
             .Enrich.WithEnvironmentName()
             .Enrich.WithSpan()
             .Enrich.With<ActivityBaggageEnricher>()
             .Enrich.WithExceptionDetails()
             .Enrich.WithProperty("Service", builder.Environment.ApplicationName)
-            .WriteTo.Console(outputTemplate: consoleTemplate)
+            .WriteTo.Console(outputTemplate: consoleTemplate, formatProvider: CultureInfo.InvariantCulture)
             .CreateLogger();
 
         Log.Logger = logger;

@@ -53,7 +53,9 @@ public abstract class SubscriptionConsumerBase<TEvent> : BackgroundService
         {
             // Expected on shutdown
         }
-        await _processor.StopProcessingAsync();
+        // Pass CancellationToken.None: stoppingToken is already cancelled here,
+        // and forwarding it would abort the graceful drain mid-stop.
+        await _processor.StopProcessingAsync(CancellationToken.None);
     }
 
     private async Task HandleMessageAsync(ProcessMessageEventArgs args)

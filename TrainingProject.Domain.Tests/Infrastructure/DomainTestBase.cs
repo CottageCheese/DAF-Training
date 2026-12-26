@@ -48,5 +48,6 @@ public abstract class DomainTestBase : IDisposable
         Db.Dispose();
         _connection.Close();
         _connection.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

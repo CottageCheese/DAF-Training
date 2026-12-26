@@ -10,18 +10,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
 
     <!--
-      Turn on the full Roslyn analyzer pack and enforce code-style rules
-      during build (not just in the IDE). AnalysisMode=Recommended enables
-      the Microsoft-curated subset without the full Latest firehose.
-      TreatWarningsAsErrors is NOT set here — leave off for the first
-      pass, then tighten per project as the warning backlog clears.
+      Full Roslyn analyzer pack + code-style enforcement at build time.
+      AnalysisMode=Recommended = Microsoft-curated subset, not the Latest firehose.
+      Backlog is clear, so warnings are now errors repo-wide.
     -->
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <AnalysisMode>Recommended</AnalysisMode>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-
-    <!-- Nullable warnings must block the build — PII bugs are usually nullable mistakes. -->
-    <WarningsAsErrors>Nullable</WarningsAsErrors>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
 </Project>

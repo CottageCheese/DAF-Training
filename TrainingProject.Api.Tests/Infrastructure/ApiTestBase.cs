@@ -72,6 +72,7 @@ public abstract class ApiTestBase : IDisposable
         Db.Dispose();
         Connection.Close();
         Connection.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     protected async Task<ApplicationUser> CreateUserAsync(string email = "test@test.local", string role = "")
