@@ -39,13 +39,17 @@ Deferred work with rationale. Updated 2026-12-26.
 - Fix: inspect `SqlException.Number` for 2601/2627 (unique index violation) before mapping to 409; rethrow otherwise.
 - Low priority — current behaviour fails safe (409 is never a 500).
 
+### Register race: Identity duplicate errors previously surfaced as 400 (fixed 2026-12-26)
+- `UserManager.CreateAsync` re-validates uniqueness and returns `IdentityResult.Failed` with `DuplicateUserName`/`DuplicateEmail` before `DbUpdateException` ever fires, so the racing loser used to get 400 (`"Username ... is already taken"`), not 409. Found via `Register_ConcurrentSameEmail_YieldsExactlyOneSuccess_RestConflict`.
+- Fix shipped: map those two error codes to 409 in `AuthController.Register`; `DbUpdateException` path retained as backstop for unique-index violations on other columns.
+
 ### Email header injection (certificate email)
 - `message.Subject = $"Your certificate for \"{trainingTitle}\""` stays raw. MailKit likely rejects CR/LF in headers already, but worth an explicit strip.
 - Fix: strip `\r\n` from `trainingTitle` before interpolating into Subject.
 
-### Integration tests missing for recent fixes
-- No test for register-race → 409 (concurrent register with same email).
-- No test for certificate email HTML encoding (crafted `DisplayName` with `<a>`).
+### Integration tests missing for recent fixes (closed 2026-12-26)
+- `Register_ConcurrentSameEmail_YieldsExactlyOneSuccess_RestConflict` — 8 parallel registers, asserts exactly one 200 and rest 409 (no 400/5xx). Flushed out the Identity-duplicate-as-400 bug above.
+- `SendCertificateEmailAsync_EncodesHtml_WhenDisplayNameAndTitleContainMarkup` — MailHog emulator, crafted `<a href="...">` and `<script>` in display name / title; asserts raw markup absent and HTML-encoded form present.
 
 ## Known test gaps
 

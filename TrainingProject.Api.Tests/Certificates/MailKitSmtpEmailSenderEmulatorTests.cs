@@ -82,6 +82,41 @@ public class MailKitSmtpEmailSenderEmulatorTests : IAsyncLifetime
         body.Should().Contain("example.test/cert.pdf");
     }
 
+    [SkippableFact]
+    public async Task SendCertificateEmailAsync_EncodesHtml_WhenDisplayNameAndTitleContainMarkup()
+    {
+        Skip.IfNot(_started, "MailHog emulator unavailable");
+
+        var options = Options.Create(new SmtpOptions
+        {
+            Host = "127.0.0.1",
+            Port = _smtpPort,
+            UseSsl = false,
+            FromEmail = "sender@test.local",
+            FromName = "Test Sender"
+        });
+        var sender = new MailKitSmtpEmailSender(options, NullLogger<MailKitSmtpEmailSender>.Instance);
+        var certUri = new Uri("https://example.test/cert.pdf?sig=abc");
+
+        var craftedName = "<a href=\"http://evil.test\">pwn</a>";
+        var craftedTitle = "Fire <script>alert(1)</script> Safety";
+
+        await sender.SendCertificateEmailAsync(
+            "victim@test.local", craftedName, craftedTitle, certUri);
+
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{_httpPort}") };
+        var messages = await PollForMessages(http, expectedCount: 1);
+
+        messages.Should().HaveCount(1);
+        var msg = messages[0];
+
+        var body = msg.GetProperty("Content").GetProperty("Body").GetString() ?? "";
+        body.Should().NotContain("href=\"http://evil.test\"");
+        body.Should().NotContain("<script>alert(1)</script>");
+        body.Should().Contain("&lt;a");
+        body.Should().Contain("&lt;script&gt;");
+    }
+
     private static async Task<List<JsonElement>> PollForMessages(HttpClient http, int expectedCount)
     {
         var deadline = DateTime.UtcNow.AddSeconds(15);

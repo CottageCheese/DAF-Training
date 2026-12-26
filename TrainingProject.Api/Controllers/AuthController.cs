@@ -64,7 +64,15 @@ public class AuthController(
         }
 
         if (!result.Succeeded)
+        {
+            // Identity re-validates uniqueness inside CreateAsync and surfaces
+            // concurrent duplicates as DuplicateUserName/DuplicateEmail errors
+            // rather than DbUpdateException. Map those to 409 so the racing
+            // loser matches the pre-check behaviour.
+            if (result.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail"))
+                return Conflict(new { message = "An account with that email already exists." });
             return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+        }
 
         var accessToken = await tokenService.GenerateAccessTokenAsync(user);
         var refreshToken = await tokenService.CreateRefreshTokenAsync(user);

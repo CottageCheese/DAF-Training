@@ -99,6 +99,30 @@ public class RegisterTests(CustomWebApplicationFactory factory) : IntegrationTes
     }
 
     [Fact]
+    public async Task Register_ConcurrentSameEmail_YieldsExactlyOneSuccess_RestConflict()
+    {
+        const int parallelism = 8;
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var email = $"race-{suffix}@example.com";
+
+        var tasks = Enumerable.Range(0, parallelism).Select(i =>
+            Client.PostAsJsonAsync("/api/auth/register", new
+            {
+                email,
+                password = "ValidPass@1",
+                displayName = $"Racer-{suffix}-{i}"
+            })).ToArray();
+
+        var responses = await Task.WhenAll(tasks);
+
+        var statuses = responses.Select(r => (int)r.StatusCode).ToArray();
+        statuses.Count(s => s == 200).Should().Be(1, $"[{string.Join(",", statuses)}]");
+        statuses.Should().NotContain(s => s >= 500, $"[{string.Join(",", statuses)}]");
+        statuses.Where(s => s != 200).Should().OnlyContain(s => s == 409,
+            $"[{string.Join(",", statuses)}]");
+    }
+
+    [Fact]
     public async Task Register_MissingDisplayName_Returns400()
     {
         var response = await Client.PostAsJsonAsync("/api/auth/register", new
