@@ -50,24 +50,24 @@ public sealed class TrainingMetrics : IDisposable
     public void RecordAttemptCompleted(string mode, bool passed)
     {
         _attemptsCompleted.Add(1,
-            new KeyValuePair<string, object?>("mode", mode),
-            new KeyValuePair<string, object?>("passed", passed));
+            new KeyValuePair<string, object?>(ObservabilityTags.TrainingMode, mode),
+            new KeyValuePair<string, object?>(ObservabilityTags.AttemptPassed, passed));
     }
 
     public void RecordAttemptDuration(double milliseconds, int trainingId, string mode, bool passed)
     {
         _attemptDuration.Record(milliseconds,
-            new KeyValuePair<string, object?>("training.id", trainingId),
-            new KeyValuePair<string, object?>("mode", mode),
-            new KeyValuePair<string, object?>("passed", passed));
+            new KeyValuePair<string, object?>(ObservabilityTags.TrainingId, trainingId),
+            new KeyValuePair<string, object?>(ObservabilityTags.TrainingMode, mode),
+            new KeyValuePair<string, object?>(ObservabilityTags.AttemptPassed, passed));
     }
 
     public void RecordQuestionAnswered(int trainingId, int questionId, bool correct)
     {
         _questionAnswered.Add(1,
-            new KeyValuePair<string, object?>("training.id", trainingId),
-            new KeyValuePair<string, object?>("question.id", questionId),
-            new KeyValuePair<string, object?>("correct", correct));
+            new KeyValuePair<string, object?>(ObservabilityTags.TrainingId, trainingId),
+            new KeyValuePair<string, object?>(ObservabilityTags.QuestionId, questionId),
+            new KeyValuePair<string, object?>(ObservabilityTags.AnswerCorrect, correct));
     }
 
     public void RecordCertificateIssued(string trainingTitle)

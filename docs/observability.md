@@ -28,14 +28,14 @@ Hot spots stamp first-party tags onto `Activity.Current` so operators can filter
 | `training.id`              | `StartAttempt`, `SubmitAttempt`, outbox dispatch, cert     | int                         |
 | `training.mode`            | `StartAttempt`, `SubmitAttempt`                            | `Training`/`Competitive`/`Survey` |
 | `training.question_count`  | `StartAttempt`                                             | int                         |
-| `training.attempt_id`      | `StartAttempt`, `SubmitAttempt`, outbox dispatch, cert     | int                         |
-| `training.attempt_score`   | `SubmitAttempt`                                            | int                         |
-| `training.attempt_total`   | `SubmitAttempt`                                            | int                         |
-| `training.attempt_passed`  | `SubmitAttempt`                                            | bool                        |
+| `training.attempt.id`      | `StartAttempt`, `SubmitAttempt`, outbox dispatch, cert     | int                         |
+| `training.attempt.score`   | `SubmitAttempt`                                            | int                         |
+| `training.attempt.total`   | `SubmitAttempt`                                            | int                         |
+| `training.attempt.passed`  | `SubmitAttempt`                                            | bool                        |
 | `certificate.serial`       | `CertificateIssuanceProcessor` on `Issued`                 | `CERT-YYYY-NNNNNNNN`        |
 | `certificate.outcome`      | `CertificateIssuanceProcessor` (all terminal paths)        | `Issued`/`AlreadyIssued`/`DidNotPass`/`UserMissing` |
 
-Tags land on the ambient AspNetCore / ServiceBus-Consumer span — no new ActivitySource needed. Outbox row span (`outbox.dispatch_row`) is tagged as well so a single `training.attempt_id` filter spans HTTP → outbox → consumer.
+Tags land on the ambient AspNetCore / ServiceBus-Consumer span — no new ActivitySource needed. Outbox row span (`outbox.dispatch_row`) is tagged as well so a single `training.attempt.id` filter spans HTTP → outbox → consumer.
 
 ### Sampling
 
@@ -43,6 +43,8 @@ Head sampling is a `ParentBasedSampler` wrapping `TraceIdRatioBasedSampler`:
 
 - **Parent-based** — upstream sampling decision wins. A request already sampled by an API gateway (or by the Web/Admin cookie site when calling the API) stays whole across HTTP → Service Bus → consumer. Avoids half-traces.
 - **Ratio-based on new roots** — only unparented roots roll the dice. Default ratio **1.0** (sample everything), configurable via `OTEL_TRACES_SAMPLER_ARG` (W3C/Aspire standard) or `Otel:TracesSamplerArg` (legacy key). Values clamped to `[0.0, 1.0]`.
+
+Strategy is switchable via the standard `OTEL_TRACES_SAMPLER` env var: `always_on`, `always_off`, `traceidratio`, `parentbased_always_on`, `parentbased_always_off`, `parentbased_traceidratio` (default). Unknown values fall back to the default so a typo doesn't silently disable tracing.
 
 Pin ratio low in prod (e.g. `0.1`) to cap OTLP/App Insights ingestion cost. Set via env var, not appsettings — the knob belongs to ops, not the build.
 
@@ -73,9 +75,9 @@ First-party counters live in `TrainingProject.Domain/Observability/TrainingMetri
 
 | Metric                              | Tags                                   | Where emitted                                       |
 |-------------------------------------|----------------------------------------|-----------------------------------------------------|
-| `training.attempts.completed`       | `mode`, `passed`                       | `TrainingService.SubmitAttemptAsync` after persist  |
-| `training.attempt.duration` (ms)    | `training.id`, `mode`, `passed`        | `TrainingService.SubmitAttemptAsync` — StartedAt → CompletedAt |
-| `training.question.answered`        | `training.id`, `question.id`, `correct`| `TrainingService.SubmitAttemptAsync` per selection — base for per-question difficulty |
+| `training.attempts.completed`       | `training.mode`, `training.attempt.passed`                               | `TrainingService.SubmitAttemptAsync` after persist  |
+| `training.attempt.duration` (ms)    | `training.id`, `training.mode`, `training.attempt.passed`                | `TrainingService.SubmitAttemptAsync` — StartedAt → CompletedAt |
+| `training.question.answered`        | `training.id`, `training.question.id`, `training.answer.correct`         | `TrainingService.SubmitAttemptAsync` per selection — base for per-question difficulty |
 | `training.certificates.issued`      | `training.title`                       | `CertificateIssuanceProcessor.ProcessAsync` on Issued result |
 | `certificate.render.duration` (ms)  | —                                      | `CertificateIssuanceProcessor.ProcessAsync` around `_renderer.Render` |
 

@@ -116,20 +116,15 @@ public static class Extensions
             })
             .WithTracing(tracing =>
             {
-                // Head sampler. ParentBased honours upstream traceparent decisions
-                // (so a sampled request stays whole across HTTP → Service Bus →
-                // consumer), and new roots sample at the configured ratio.
-                // Resolution order: OTEL_TRACES_SAMPLER_ARG (W3C/Aspire-standard)
-                // → Otel:TracesSamplerArg (legacy config key) → 1.0 (dev-friendly).
-                // Prod deployments should pin this low (e.g. 0.1 or 0.05) to cap
-                // OTLP/AppInsights ingestion cost; set via env var, not appsettings,
-                // so the ratio is owned by ops, not committed with the build.
-                var samplerArg = builder.Configuration["OTEL_TRACES_SAMPLER_ARG"]
-                    ?? builder.Configuration["Otel:TracesSamplerArg"];
-                var ratio = double.TryParse(samplerArg, NumberStyles.Float, CultureInfo.InvariantCulture, out var r)
-                    ? Math.Clamp(r, 0.0, 1.0)
-                    : 1.0;
-                tracing.SetSampler(new ParentBasedSampler(new TraceIdRatioBasedSampler(ratio)));
+                // Head sampler honours the W3C/OTel-standard OTEL_TRACES_SAMPLER
+                // enum alongside OTEL_TRACES_SAMPLER_ARG, so operators can switch
+                // strategies via the same env vars every OTel SDK recognises.
+                // Default is ParentBased(TraceIdRatioBased) — upstream traceparent
+                // decisions win so a sampled request stays whole across HTTP →
+                // Service Bus → consumer; unparented roots roll the dice at the
+                // configured ratio. Prod should pin the ratio low (e.g. 0.1 /
+                // 0.05) via env var to cap OTLP/AppInsights ingestion cost.
+                tracing.SetSampler(BuildSampler(builder.Configuration));
 
                 tracing.AddSource(serviceName)
                     // Azure.Messaging.ServiceBus emits Producer/Consumer
@@ -151,6 +146,33 @@ public static class Extensions
         builder.AddOpenTelemetryExporters();
 
         return builder;
+    }
+
+    // Resolves the head sampler from OTEL_TRACES_SAMPLER (enum) +
+    // OTEL_TRACES_SAMPLER_ARG (ratio). Legacy Otel:TracesSamplerArg config
+    // key is still honoured for the ratio. Unknown sampler names fall back
+    // to parentbased_traceidratio so a typo doesn't silently disable tracing.
+    private static Sampler BuildSampler(IConfiguration configuration)
+    {
+        var samplerName = (configuration["OTEL_TRACES_SAMPLER"] ?? "parentbased_traceidratio")
+            .Trim()
+            .ToLowerInvariant();
+
+        var samplerArg = configuration["OTEL_TRACES_SAMPLER_ARG"]
+            ?? configuration["Otel:TracesSamplerArg"];
+        var ratio = double.TryParse(samplerArg, NumberStyles.Float, CultureInfo.InvariantCulture, out var r)
+            ? Math.Clamp(r, 0.0, 1.0)
+            : 1.0;
+
+        return samplerName switch
+        {
+            "always_on" => new AlwaysOnSampler(),
+            "always_off" => new AlwaysOffSampler(),
+            "traceidratio" => new TraceIdRatioBasedSampler(ratio),
+            "parentbased_always_on" => new ParentBasedSampler(new AlwaysOnSampler()),
+            "parentbased_always_off" => new ParentBasedSampler(new AlwaysOffSampler()),
+            _ => new ParentBasedSampler(new TraceIdRatioBasedSampler(ratio)),
+        };
     }
 
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder

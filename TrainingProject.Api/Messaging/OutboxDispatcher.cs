@@ -156,7 +156,12 @@ public sealed class OutboxDispatchJob(
                             ["Row id"] = row.Id.ToString(),
                             ["Event type"] = row.EventType,
                             ["Attempts"] = row.Attempts.ToString(),
-                            ["Last error"] = ex.Message
+                            // Redact: SQL/Service Bus exceptions can carry server names,
+                            // DB names, or connection fragments in Message. Teams webhooks
+                            // post to shared channels; full detail stays in the log (correlated
+                            // via Row id + the LogCritical above).
+                            ["Last error type"] = ex.GetType().Name,
+                            ["Last error (truncated)"] = Redact(ex.Message)
                         }, ct);
                 }
             }
@@ -166,6 +171,14 @@ public sealed class OutboxDispatchJob(
             await db.SaveChangesAsync(ct);
 
         return batch.Count;
+    }
+
+    private static string Redact(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return "(none)";
+        const int max = 200;
+        var single = message.ReplaceLineEndings(" ").Trim();
+        return single.Length <= max ? single : single[..max] + "…";
     }
 }
 
