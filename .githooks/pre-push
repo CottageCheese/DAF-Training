@@ -22,6 +22,9 @@ echo "==> dotnet format (verify)"
 
 ensure_deps "$repo_root/training-angular"
 
+echo "==> Angular lint"
+(cd "$repo_root/training-angular" && npm run lint)
+
 echo "==> Angular build (--configuration ci)"
 (cd "$repo_root/training-angular" && npm run build -- --configuration ci)
 

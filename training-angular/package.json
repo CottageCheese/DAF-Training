@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "lint": "ng lint"
   },
   "private": true,
   "dependencies": {
@@ -24,9 +25,18 @@
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "^22.3.1",
+    "@angular-eslint/builder": "^22.9.0",
+    "@angular-eslint/eslint-plugin": "^22.9.0",
+    "@angular-eslint/eslint-plugin-template": "^22.9.0",
+    "@angular-eslint/schematics": "^22.9.0",
+    "@angular-eslint/template-parser": "^22.9.0",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
     "@types/jasmine": "~5.1.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "angular-eslint": "^22.9.0",
+    "eslint": "^9.39.5",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "~5.13.0",
     "karma": "~6.4.0",
@@ -34,6 +44,7 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.3.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0"
   }
 }

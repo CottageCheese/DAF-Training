@@ -67,6 +67,10 @@ jobs:
         run: npm ci
         working-directory: training-angular
 
+      - name: Lint
+        run: npm run lint
+        working-directory: training-angular
+
       - name: Build
         run: npm run build
         working-directory: training-angular

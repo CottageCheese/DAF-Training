@@ -151,7 +151,11 @@ describe("AuthService", () => {
   it("should logout on refresh failure", () => {
     mockStorage.getRefreshToken.and.returnValue("bad-refresh");
 
-    service.refreshTokens().subscribe({ error: () => {} });
+    service.refreshTokens().subscribe({
+      error: () => {
+        /* swallow — assertion is on the subsequent http request */
+      },
+    });
 
     const refreshReq = httpMock.expectOne((r) =>
       r.url.includes("/api/auth/refresh"),
