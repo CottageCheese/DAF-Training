@@ -19,6 +19,35 @@ Traces, logs, and metrics are wired through a single `AddServiceDefaults()` call
 - `AddSource("Microsoft.EntityFrameworkCore")` — EF Core 7+ emits spans on this source for each query/command.
 - `AddSource("Azure.Messaging.ServiceBus")` — Producer spans on `SendMessage`, Consumer spans on `ProcessMessage`. The SDK propagates the W3C `traceparent` + `baggage` headers via `ApplicationProperties` automatically, so outbox-dispatched messages join the originating HTTP span end-to-end.
 
+### Business span tags
+
+Hot spots stamp first-party tags onto `Activity.Current` so operators can filter traces by domain entity without grepping payloads. Constants live in `TrainingProject.Domain.Observability.ObservabilityTags` — renaming is a breaking change for saved dashboard queries.
+
+| Tag                        | Stamped at                                                 | Values                      |
+|----------------------------|------------------------------------------------------------|-----------------------------|
+| `training.id`              | `StartAttempt`, `SubmitAttempt`, outbox dispatch, cert     | int                         |
+| `training.mode`            | `StartAttempt`, `SubmitAttempt`                            | `Training`/`Competitive`/`Survey` |
+| `training.question_count`  | `StartAttempt`                                             | int                         |
+| `training.attempt_id`      | `StartAttempt`, `SubmitAttempt`, outbox dispatch, cert     | int                         |
+| `training.attempt_score`   | `SubmitAttempt`                                            | int                         |
+| `training.attempt_total`   | `SubmitAttempt`                                            | int                         |
+| `training.attempt_passed`  | `SubmitAttempt`                                            | bool                        |
+| `certificate.serial`       | `CertificateIssuanceProcessor` on `Issued`                 | `CERT-YYYY-NNNNNNNN`        |
+| `certificate.outcome`      | `CertificateIssuanceProcessor` (all terminal paths)        | `Issued`/`AlreadyIssued`/`DidNotPass`/`UserMissing` |
+
+Tags land on the ambient AspNetCore / ServiceBus-Consumer span — no new ActivitySource needed. Outbox row span (`outbox.dispatch_row`) is tagged as well so a single `training.attempt_id` filter spans HTTP → outbox → consumer.
+
+### Sampling
+
+Head sampling is a `ParentBasedSampler` wrapping `TraceIdRatioBasedSampler`:
+
+- **Parent-based** — upstream sampling decision wins. A request already sampled by an API gateway (or by the Web/Admin cookie site when calling the API) stays whole across HTTP → Service Bus → consumer. Avoids half-traces.
+- **Ratio-based on new roots** — only unparented roots roll the dice. Default ratio **1.0** (sample everything), configurable via `OTEL_TRACES_SAMPLER_ARG` (W3C/Aspire standard) or `Otel:TracesSamplerArg` (legacy key). Values clamped to `[0.0, 1.0]`.
+
+Pin ratio low in prod (e.g. `0.1`) to cap OTLP/App Insights ingestion cost. Set via env var, not appsettings — the knob belongs to ops, not the build.
+
+Head sampling cannot favour error traces — that needs tail sampling at the collector. If you deploy a Collector, add a `tail_sampling` processor with a `status_code=ERROR` policy to backfill error coverage lost to the ratio sampler.
+
 ## Logs
 
 Serilog is the primary logger (see `ConfigureSerilog`). The provider is registered alongside — not instead of — the OTEL logger provider, so every `ILogger<T>` call fans out to both the console sink and whatever OTEL exporter is configured.
@@ -42,10 +71,13 @@ Instrumentation libraries cover the generic stuff: AspNetCore request duration, 
 
 First-party counters live in `TrainingProject.Domain/Observability/TrainingMetrics.cs`:
 
-| Metric                              | Tags                   | Where incremented                                   |
-|-------------------------------------|------------------------|-----------------------------------------------------|
-| `training.attempts.completed`       | `mode`, `passed`       | `TrainingService.SubmitAttemptAsync` after persist  |
-| `training.certificates.issued`      | `training.title`       | `CertificateIssuanceProcessor.ProcessAsync` on Issued result |
+| Metric                              | Tags                                   | Where emitted                                       |
+|-------------------------------------|----------------------------------------|-----------------------------------------------------|
+| `training.attempts.completed`       | `mode`, `passed`                       | `TrainingService.SubmitAttemptAsync` after persist  |
+| `training.attempt.duration` (ms)    | `training.id`, `mode`, `passed`        | `TrainingService.SubmitAttemptAsync` — StartedAt → CompletedAt |
+| `training.question.answered`        | `training.id`, `question.id`, `correct`| `TrainingService.SubmitAttemptAsync` per selection — base for per-question difficulty |
+| `training.certificates.issued`      | `training.title`                       | `CertificateIssuanceProcessor.ProcessAsync` on Issued result |
+| `certificate.render.duration` (ms)  | —                                      | `CertificateIssuanceProcessor.ProcessAsync` around `_renderer.Render` |
 
 The `TrainingProject.Training` Meter is registered in `ConfigureOpenTelemetry` via `.AddMeter("TrainingProject.Training")`. `TrainingMetrics` itself is a singleton in the API DI container; tests build a real `IMeterFactory` via `AddMetrics()` so the recording path is exercised end-to-end.
 
@@ -63,6 +95,30 @@ The `TrainingProject.Training` Meter is registered in `ConfigureOpenTelemetry` v
 
 Net effect: filter Application Insights / Grafana logs by `user.id = <guid>` to see the entire chain — HTTP request, outbox dispatch, consumer processing, certificate issuance — in one slice. Join to `AspNetUsers.Id` in SQL if you need the human-readable identity.
 
+## Synthetic probe
+
+Internal `SyntheticProbe` `BackgroundService` runs the registered **readiness** health checks on a fixed interval and emits:
+
+| Metric                          | Tags       | Purpose                                              |
+|---------------------------------|------------|------------------------------------------------------|
+| `synthetic.probe.result`        | `outcome`  | Counter of probe executions by `Healthy`/`Degraded`/`Unhealthy` |
+| `synthetic.probe.duration` (ms) | `outcome`  | Readiness-check wall-clock histogram                 |
+
+Config section `Observability:SyntheticProbe`:
+
+```json
+{
+  "Observability": {
+    "SyntheticProbe": {
+      "Enabled": true,
+      "IntervalSeconds": 60
+    }
+  }
+}
+```
+
+**Disabled by default.** Opt in per environment. Interval is clamped to a 5s floor. First tick fires 10s after host start so cold-start work (migrations, seed) can settle. Because the probe runs on every instance regardless of external traffic, a silent Service Bus / Blob regression surfaces as a time-series dip before a real user hits a 503 — complementary to external uptime probes, not a replacement.
+
 ## Exporters
 
 Both exporters are **gated on config**; with neither set, OTEL buffers in-process and nothing leaves the host.
@@ -71,6 +127,26 @@ Both exporters are **gated on config**; with neither set, OTEL buffers in-proces
 - **Azure Monitor** — set `APPLICATIONINSIGHTS_CONNECTION_STRING` or `ApplicationInsights:ConnectionString`.
 
 When **both** are configured, every signal double-exports. That's intentional for Aspire-in-Azure scenarios (Aspire dashboard via OTLP + App Insights for prod) but burns ingestion cost in local dev — check your config before leaving both on.
+
+## Health endpoints
+
+The API exposes three distinct health surfaces so orchestrators can probe liveness and readiness independently:
+
+| Path                  | Scope                                              | Use case                                             |
+|-----------------------|----------------------------------------------------|------------------------------------------------------|
+| `/alive`              | `self` tag only                                    | k8s `livenessProbe`, Aspire smoke tests — must not touch DB/SB/Blob |
+| `/health/ready`       | `ready` tag: DbContext + messaging + blob + cache  | k8s `readinessProbe` — pulls instance out of load balancer on failure |
+| `/health`             | All registered checks                              | Operator dashboard, Azure Monitor pings              |
+| `/health/messaging`   | `messaging` tag only                               | Deep-dive on outbox/Service Bus state                |
+
+Readiness checks:
+
+- `ApplicationDbContext` — EF Core `AddDbContextCheck` — one-shot connection + pending-migration probe
+- `messaging` — Service Bus admin `TopicExists`; soft-fail (Healthy) when connection string unset; Degraded when poisoned outbox rows > 0
+- `blobStorage` — `BlobContainerClient.ExistsAsync` on `certificates` container; soft-fail when `ConnectionStrings:BlobStorage` unset
+- `distributedCache` — sentinel `SetStringAsync` round-trip; works uniformly for Redis / SQL Server cache / `NullDistributedCache`
+
+All downstream probes **soft-fail on absent config** — the app runs in degraded modes when optional deps aren't wired (see `NullEmailSender`, `NullTrainingEventPublisher`, `NullOutbox`), and the health check reports Healthy with a note rather than lying about a missing dep.
 
 ## Dashboards
 

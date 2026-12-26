@@ -113,6 +113,23 @@ builder.Services.AddScoped<IAdminTrainingService, AdminTrainingService>();
 // Singleton Meter is picked up by OTEL via ServiceDefaults' AddMeter registration.
 builder.Services.AddSingleton<TrainingProject.Domain.Observability.TrainingMetrics>();
 
+// Alert routing. Teams webhook when Alerts:TeamsWebhookUrl is set, otherwise
+// NullAlertNotifier logs at Warning. Critical events (OutboxDispatchJob EventId
+// 9001 and future additions) call IAlertNotifier so the configured target
+// decides whether to page a human.
+builder.Services.Configure<TrainingProject.Api.Observability.AlertOptions>(builder.Configuration.GetSection("Alerts"));
+var teamsWebhook = builder.Configuration["Alerts:TeamsWebhookUrl"];
+if (!string.IsNullOrWhiteSpace(teamsWebhook))
+{
+    builder.Services.AddHttpClient<TrainingProject.Api.Observability.TeamsWebhookAlertNotifier>();
+    builder.Services.AddSingleton<TrainingProject.Api.Observability.IAlertNotifier>(sp =>
+        sp.GetRequiredService<TrainingProject.Api.Observability.TeamsWebhookAlertNotifier>());
+}
+else
+{
+    builder.Services.AddSingleton<TrainingProject.Api.Observability.IAlertNotifier, TrainingProject.Api.Observability.NullAlertNotifier>();
+}
+
 // Caching
 var cacheMode = builder.Configuration["Cache:Mode"] ?? "None";
 switch (cacheMode.ToLowerInvariant())
@@ -213,13 +230,27 @@ else
 // are all wired by AddServiceDefaults(). Only the project-specific OutboxDispatchJob
 // Meter needs to be added so its counters flow through the shared metrics pipeline.
 builder.Services.AddOpenTelemetry()
-    .WithMetrics(m => m.AddMeter(OutboxDispatchJob.Meter.Name))
+    .WithMetrics(m => m
+        .AddMeter(OutboxDispatchJob.Meter.Name)
+        .AddMeter(TrainingProject.Api.Observability.SyntheticProbe.MeterName))
     .WithTracing(t => t.AddSource(OutboxDispatchJob.ActivitySource.Name));
 
-// Health checks
+// Synthetic readiness probe. Off by default — flip
+// Observability:SyntheticProbe:Enabled=true per environment. Emits
+// synthetic.probe.result + synthetic.probe.duration via the meter above.
+builder.Services.Configure<TrainingProject.Api.Observability.SyntheticProbeOptions>(
+    builder.Configuration.GetSection("Observability:SyntheticProbe"));
+builder.Services.AddHostedService<TrainingProject.Api.Observability.SyntheticProbe>();
+
+// Health checks. `ready` tag groups the dependency probes consumed by the
+// readiness endpoint (/health/ready); orchestrators probe /alive (self-only)
+// for liveness so the DB + Service Bus + Blob + cache calls below never
+// run on the hot liveness path.
 builder.Services.AddHealthChecks()
-    .AddDbContextCheck<ApplicationDbContext>()
-    .AddCheck<MessagingHealthCheck>("messaging", tags: new[] { "messaging" });
+    .AddDbContextCheck<ApplicationDbContext>(tags: new[] { "ready" })
+    .AddCheck<MessagingHealthCheck>("messaging", tags: new[] { "ready", "messaging" })
+    .AddCheck<TrainingProject.Api.Infrastructure.BlobStorageHealthCheck>("blobStorage", tags: new[] { "ready" })
+    .AddCheck<TrainingProject.Api.Infrastructure.DistributedCacheHealthCheck>("distributedCache", tags: new[] { "ready" });
 
 // Problem Details (RFC 7807)
 builder.Services.AddProblemDetails();
@@ -286,6 +317,13 @@ app.MapControllers();
 // app.MapDefaultEndpoints() here. Aliveness is covered by /health (self + DbContext).
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
+    ResponseWriter = TrainingProject.Api.Infrastructure.HealthCheckResponseWriter.WriteJsonAsync
+});
+// Readiness — every dependency probe tagged "ready". k8s / ACA / Aspire
+// should point readinessProbe at this path and livenessProbe at /alive.
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = r => r.Tags.Contains("ready"),
     ResponseWriter = TrainingProject.Api.Infrastructure.HealthCheckResponseWriter.WriteJsonAsync
 });
 app.MapHealthChecks("/health/messaging", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions

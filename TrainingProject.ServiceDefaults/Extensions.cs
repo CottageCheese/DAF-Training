@@ -7,6 +7,7 @@ using System.Security.Claims;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.ServiceDiscovery;
+using System.Globalization;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -115,6 +116,21 @@ public static class Extensions
             })
             .WithTracing(tracing =>
             {
+                // Head sampler. ParentBased honours upstream traceparent decisions
+                // (so a sampled request stays whole across HTTP → Service Bus →
+                // consumer), and new roots sample at the configured ratio.
+                // Resolution order: OTEL_TRACES_SAMPLER_ARG (W3C/Aspire-standard)
+                // → Otel:TracesSamplerArg (legacy config key) → 1.0 (dev-friendly).
+                // Prod deployments should pin this low (e.g. 0.1 or 0.05) to cap
+                // OTLP/AppInsights ingestion cost; set via env var, not appsettings,
+                // so the ratio is owned by ops, not committed with the build.
+                var samplerArg = builder.Configuration["OTEL_TRACES_SAMPLER_ARG"]
+                    ?? builder.Configuration["Otel:TracesSamplerArg"];
+                var ratio = double.TryParse(samplerArg, NumberStyles.Float, CultureInfo.InvariantCulture, out var r)
+                    ? Math.Clamp(r, 0.0, 1.0)
+                    : 1.0;
+                tracing.SetSampler(new ParentBasedSampler(new TraceIdRatioBasedSampler(ratio)));
+
                 tracing.AddSource(serviceName)
                     // Azure.Messaging.ServiceBus emits Producer/Consumer
                     // Activities on send + process, and propagates trace

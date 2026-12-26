@@ -3,8 +3,10 @@ using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
+using TrainingProject.Api.Observability;
 using TrainingProject.Contracts;
 using TrainingProject.Domain.Data;
+using TrainingProject.Domain.Observability;
 
 namespace TrainingProject.Api.Messaging;
 
@@ -62,6 +64,9 @@ public sealed class OutboxDispatchJob(
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var publisher = scope.ServiceProvider.GetRequiredService<ITrainingEventPublisher>();
+        // Optional — unit test providers don't register a notifier; Program.cs
+        // always registers at minimum NullAlertNotifier in production.
+        var alerts = scope.ServiceProvider.GetService<IAlertNotifier>();
 
         var now = DateTime.UtcNow;
         var leaseUntil = now + LeaseDuration;
@@ -102,6 +107,8 @@ public sealed class OutboxDispatchJob(
                     case nameof(TrainingAttemptCompletedEvent):
                         var evt = JsonSerializer.Deserialize<TrainingAttemptCompletedEvent>(row.Payload)
                                   ?? throw new InvalidOperationException("Outbox payload deserialized to null");
+                        rowActivity?.SetTag(ObservabilityTags.AttemptId, evt.AttemptId);
+                        rowActivity?.SetTag(ObservabilityTags.TrainingId, evt.TrainingId);
                         await publisher.PublishTrainingAttemptCompletedAsync(evt, ct);
                         break;
                     default:
@@ -140,6 +147,17 @@ public sealed class OutboxDispatchJob(
                     logger.LogCritical(PoisonedOutboxRowEventId, ex,
                         "Outbox row {Id} poisoned after {Attempts} attempts. EventType={EventType}",
                         row.Id, row.Attempts, row.EventType);
+                    if (alerts is not null)
+                        await alerts.NotifyAsync(
+                        title: "Outbox row poisoned",
+                        message: $"Row {row.Id} ({row.EventType}) reached {row.Attempts} failed attempts and will no longer dispatch. Inspect /admin/outbox and replay or discard.",
+                        facts: new Dictionary<string, string>
+                        {
+                            ["Row id"] = row.Id.ToString(),
+                            ["Event type"] = row.EventType,
+                            ["Attempts"] = row.Attempts.ToString(),
+                            ["Last error"] = ex.Message
+                        }, ct);
                 }
             }
         }

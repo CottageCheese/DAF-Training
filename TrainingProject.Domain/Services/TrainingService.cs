@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
@@ -161,6 +162,15 @@ public class TrainingService(
         db.Add(attempt);
         await db.SaveChangesAsync(ct);
 
+        var startActivity = Activity.Current;
+        if (startActivity is not null)
+        {
+            startActivity.SetTag(ObservabilityTags.TrainingId, training.Id);
+            startActivity.SetTag(ObservabilityTags.TrainingMode, training.Mode.ToString());
+            startActivity.SetTag(ObservabilityTags.TrainingQuestionCount, training.Questions.Count);
+            startActivity.SetTag(ObservabilityTags.AttemptId, attempt.Id);
+        }
+
         return new TakeTrainingViewModel
         {
             AttemptId = attempt.Id,
@@ -227,6 +237,8 @@ public class TrainingService(
                 SelectedAnswerId = selection.SelectedAnswerId,
                 IsCorrect = isCorrect
             });
+
+            metrics.RecordQuestionAnswered(attempt.TrainingId, selection.QuestionId, isCorrect);
         }
 
         var completedAt = DateTime.UtcNow;
@@ -294,7 +306,23 @@ public class TrainingService(
         var pct = attempt.TotalQuestions > 0
             ? (double)score / attempt.TotalQuestions * 100
             : 0;
-        metrics.RecordAttemptCompleted(attempt.Training.Mode.ToString(), passed: pct >= threshold);
+        var passed = pct >= threshold;
+        var modeName = attempt.Training.Mode.ToString();
+        metrics.RecordAttemptCompleted(modeName, passed);
+        metrics.RecordAttemptDuration(
+            (completedAt - attempt.StartedAt).TotalMilliseconds,
+            attempt.TrainingId, modeName, passed);
+
+        var submitActivity = Activity.Current;
+        if (submitActivity is not null)
+        {
+            submitActivity.SetTag(ObservabilityTags.TrainingId, attempt.TrainingId);
+            submitActivity.SetTag(ObservabilityTags.TrainingMode, attempt.Training.Mode.ToString());
+            submitActivity.SetTag(ObservabilityTags.AttemptId, attempt.Id);
+            submitActivity.SetTag(ObservabilityTags.AttemptScore, score);
+            submitActivity.SetTag(ObservabilityTags.AttemptTotal, attempt.TotalQuestions);
+            submitActivity.SetTag(ObservabilityTags.AttemptPassed, passed);
+        }
 
         return await BuildResultViewModelAsync(attempt.Id, ct);
     }

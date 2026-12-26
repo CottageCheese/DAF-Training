@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TrainingProject.Api.Certificates;
@@ -49,8 +50,13 @@ public sealed class CertificateIssuanceProcessor
     public async Task<CertificateIssuanceResult> ProcessAsync(
         TrainingAttemptCompletedEvent evt, CancellationToken ct = default)
     {
+        var activity = Activity.Current;
+        activity?.SetTag(ObservabilityTags.AttemptId, evt.AttemptId);
+        activity?.SetTag(ObservabilityTags.TrainingId, evt.TrainingId);
+
         if (await _db.IssuedCertificates.AnyAsync(c => c.AttemptId == evt.AttemptId, ct))
         {
+            activity?.SetTag(ObservabilityTags.CertificateOutcome, nameof(CertificateIssuanceResult.AlreadyIssued));
             _logger.LogInformation(
                 "Certificate already issued for attempt {AttemptId}; skipping", evt.AttemptId);
             return CertificateIssuanceResult.AlreadyIssued;
@@ -66,6 +72,7 @@ public sealed class CertificateIssuanceProcessor
 
         if (pct < passingThreshold)
         {
+            activity?.SetTag(ObservabilityTags.CertificateOutcome, nameof(CertificateIssuanceResult.DidNotPass));
             _logger.LogInformation(
                 "Attempt {AttemptId} did not pass ({Pct:F1}% < {Threshold}%); no certificate issued",
                 evt.AttemptId, pct, passingThreshold);
@@ -75,6 +82,7 @@ public sealed class CertificateIssuanceProcessor
         var user = await _userManager.FindByIdAsync(evt.UserId);
         if (user is null || string.IsNullOrWhiteSpace(user.Email))
         {
+            activity?.SetTag(ObservabilityTags.CertificateOutcome, nameof(CertificateIssuanceResult.UserMissing));
             _logger.LogWarning(
                 "User {UserId} not found or missing email; cannot issue certificate for attempt {AttemptId}",
                 evt.UserId, evt.AttemptId);
@@ -84,9 +92,11 @@ public sealed class CertificateIssuanceProcessor
         var issuedAt = DateTime.UtcNow;
         var serial = $"CERT-{issuedAt:yyyy}-{evt.AttemptId:D8}";
 
+        var renderStart = Stopwatch.GetTimestamp();
         var pdf = _renderer.Render(new CertificateRenderModel(
             serial, evt.UserDisplayName, evt.TrainingTitle,
             evt.Score, evt.TotalQuestions, pct, issuedAt));
+        _metrics.RecordCertificateRenderDuration(Stopwatch.GetElapsedTime(renderStart).TotalMilliseconds);
 
         var blobUri = await _store.UploadAsync($"{serial}.pdf", pdf, ct);
 
@@ -110,6 +120,8 @@ public sealed class CertificateIssuanceProcessor
         });
         await _db.SaveChangesAsync(ct);
 
+        activity?.SetTag(ObservabilityTags.CertificateSerial, serial);
+        activity?.SetTag(ObservabilityTags.CertificateOutcome, nameof(CertificateIssuanceResult.Issued));
         _logger.LogInformation(
             "Issued certificate {Serial} for attempt {AttemptId} to {Email}",
             serial, evt.AttemptId, user.Email);

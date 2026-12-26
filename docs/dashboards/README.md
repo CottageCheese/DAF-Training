@@ -8,6 +8,7 @@ Pre-built queries + a Grafana panel bundle for the outbox + DLQ counters emitted
 |-----------------------------------|----------------------------------------------------------------------|
 | `grafana-messaging.json`          | Grafana dashboard JSON — import via Dashboards → New → Import.       |
 | `appinsights-queries.kql`         | KQL queries for Azure Monitor / Application Insights workbooks.      |
+| `alerts.md`                       | KQL + Prometheus alert rule templates, routing conventions, app-side `IAlertNotifier` wiring. |
 
 ## Grafana import
 
