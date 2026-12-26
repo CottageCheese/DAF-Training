@@ -43,6 +43,18 @@ echo "==> dotnet format (verify)"
     exit 1
 }
 
+verify_npm_ci() {
+    local dir="$1"
+    echo "==> npm ci --dry-run ($dir)"
+    (cd "$dir" && npm ci --dry-run --no-audit --no-fund) || {
+        echo "!! npm ci would fail in $dir. Fix package.json / package-lock.json before pushing (CI runs 'npm ci')." >&2
+        exit 1
+    }
+}
+
+verify_npm_ci "$repo_root/training-angular"
+verify_npm_ci "$repo_root/tests/playwright"
+
 ensure_deps "$repo_root/training-angular"
 
 echo "==> Angular lint"
