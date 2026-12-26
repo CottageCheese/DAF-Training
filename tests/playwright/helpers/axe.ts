@@ -10,7 +10,11 @@ export async function checkPageA11y(page: Page, testInfo: TestInfo): Promise<voi
   // swallow per-animation errors rather than aborting the loop.
   await page.evaluate(() => {
     for (const a of document.getAnimations()) {
-      try { a.finish(); } catch { /* infinite animation — skip */ }
+      try {
+        a.finish();
+      } catch {
+        /* infinite animation — skip */
+      }
     }
   });
 
@@ -25,7 +29,7 @@ export async function checkPageA11y(page: Page, testInfo: TestInfo): Promise<voi
 
   if (results.violations.length > 0) {
     const summary = results.violations
-      .map(v => `[${v.impact}] ${v.id}: ${v.description}\n  Nodes: ${v.nodes.length}`)
+      .map((v) => `[${v.impact}] ${v.id}: ${v.description}\n  Nodes: ${v.nodes.length}`)
       .join('\n');
     expect.soft(results.violations, `Axe violations on ${page.url()}:\n${summary}`).toHaveLength(0);
   }

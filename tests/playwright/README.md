@@ -27,13 +27,13 @@ cp .env.example .env
 
 `.env` variables:
 
-| Variable | Default | Required |
-|---|---|---|
-| `PLAYWRIGHT_ADMIN_PASSWORD` | _(none)_ | **Yes** |
-| `API_BASE_URL` | `https://localhost:7001` | No |
-| `MVC_BASE_URL` | `https://localhost:5001` | No |
-| `MVC_ADMIN_BASE_URL` | `https://localhost:5003` | No |
-| `ANGULAR_BASE_URL` | `http://localhost:4200` | No |
+| Variable                    | Default                  | Required |
+| --------------------------- | ------------------------ | -------- |
+| `PLAYWRIGHT_ADMIN_PASSWORD` | _(none)_                 | **Yes**  |
+| `API_BASE_URL`              | `https://localhost:7001` | No       |
+| `MVC_BASE_URL`              | `https://localhost:5001` | No       |
+| `MVC_ADMIN_BASE_URL`        | `https://localhost:5003` | No       |
+| `ANGULAR_BASE_URL`          | `http://localhost:4200`  | No       |
 
 ## Running Tests
 
@@ -66,20 +66,20 @@ Storage state files are loaded per project in `playwright.config.ts` — tests n
 
 ### Test suites
 
-| Suite | Project | Auth |
-|---|---|---|
-| `tests/mvc/public.spec.ts` | `mvc` | none |
-| `tests/mvc/user.spec.ts` | `mvc` | MVC user cookie |
-| `tests/mvc/admin.spec.ts` | `mvc-admin` | MVC admin cookie (port 5003) |
-| `tests/angular/public.spec.ts` | `angular` | none |
-| `tests/angular/user.spec.ts` | `angular` | Angular user localStorage |
+| Suite                          | Project     | Auth                         |
+| ------------------------------ | ----------- | ---------------------------- |
+| `tests/mvc/public.spec.ts`     | `mvc`       | none                         |
+| `tests/mvc/user.spec.ts`       | `mvc`       | MVC user cookie              |
+| `tests/mvc/admin.spec.ts`      | `mvc-admin` | MVC admin cookie (port 5003) |
+| `tests/angular/public.spec.ts` | `angular`   | none                         |
+| `tests/angular/user.spec.ts`   | `angular`   | Angular user localStorage    |
 
 Each test navigates to a page, waits for `networkidle`, then calls `checkPageA11y`.
 
 ### Axe helper (`helpers/axe.ts`)
 
 ```ts
-export async function checkPageA11y(page: Page, testInfo: TestInfo): Promise<void>
+export async function checkPageA11y(page: Page, testInfo: TestInfo): Promise<void>;
 ```
 
 - Runs a full axe scan on the current page.
@@ -109,13 +109,13 @@ Each violation in the report includes:
 
 Common fixes:
 
-| Rule | Typical cause | Fix |
-|---|---|---|
-| `color-contrast` | Low contrast text or `opacity < 1` on coloured text | Darken foreground color; remove opacity |
-| `label` | `<input>` without associated `<label>` | Add `<label for="id">` or `aria-label` |
-| `button-name` | Icon-only button | Add `aria-label` or visually-hidden text |
-| `region` | Content outside landmark regions | Wrap in `<main>`, `<nav>`, `<header>` etc. |
-| `heading-order` | Skipped heading level | Use sequential `h1 → h2 → h3` |
+| Rule             | Typical cause                                       | Fix                                        |
+| ---------------- | --------------------------------------------------- | ------------------------------------------ |
+| `color-contrast` | Low contrast text or `opacity < 1` on coloured text | Darken foreground color; remove opacity    |
+| `label`          | `<input>` without associated `<label>`              | Add `<label for="id">` or `aria-label`     |
+| `button-name`    | Icon-only button                                    | Add `aria-label` or visually-hidden text   |
+| `region`         | Content outside landmark regions                    | Wrap in `<main>`, `<nav>`, `<header>` etc. |
+| `heading-order`  | Skipped heading level                               | Use sequential `h1 → h2 → h3`              |
 
 ## CI
 

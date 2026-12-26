@@ -118,7 +118,9 @@ test.describe('MVC admin pages', () => {
     await checkPageA11y(page, testInfo);
   });
 
-  test('poisoned-row action buttons are keyboard-reachable with accessible names', async ({ page }) => {
+  test('poisoned-row action buttons are keyboard-reachable with accessible names', async ({
+    page,
+  }) => {
     await page.goto('/Messaging/Health');
     await page.waitForLoadState('networkidle');
 

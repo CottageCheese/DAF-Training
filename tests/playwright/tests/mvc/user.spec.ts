@@ -26,7 +26,12 @@ test.describe('MVC user pages', () => {
     await page.waitForLoadState('networkidle');
     await Promise.all([
       page.waitForURL(/\/Training\//),
-      page.locator(`form[action*="/Training/Start"] button[type="submit"][value="${trainingId}"], form[action*="/Training/Start"] button[type="submit"]`).first().click(),
+      page
+        .locator(
+          `form[action*="/Training/Start"] button[type="submit"][value="${trainingId}"], form[action*="/Training/Start"] button[type="submit"]`,
+        )
+        .first()
+        .click(),
     ]);
     await page.waitForLoadState('networkidle');
     await checkPageA11y(page, testInfo);
