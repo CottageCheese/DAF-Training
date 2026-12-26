@@ -12,14 +12,21 @@ public sealed class AlertOptions
 // Posts an Adaptive Card to a Microsoft Teams Incoming Webhook. Legacy
 // MessageCard format is deprecated — Adaptive Card 1.5 is the supported
 // payload for new webhook connectors.
+//
+// Takes IHttpClientFactory (not a typed HttpClient) so the notifier can be
+// registered as a singleton without pinning a single HttpMessageHandler
+// across the app's lifetime — handler rotation (DNS, socket pool refresh)
+// still happens on the factory's own schedule.
 public sealed class TeamsWebhookAlertNotifier(
-    HttpClient http,
-    IOptions<AlertOptions> options,
+    IHttpClientFactory httpFactory,
+    IOptionsMonitor<AlertOptions> options,
     ILogger<TeamsWebhookAlertNotifier> logger) : IAlertNotifier
 {
+    public const string HttpClientName = "teams-webhook";
+
     public async Task NotifyAsync(string title, string message, IReadOnlyDictionary<string, string>? facts = null, CancellationToken ct = default)
     {
-        var url = options.Value.TeamsWebhookUrl;
+        var url = options.CurrentValue.TeamsWebhookUrl;
         if (string.IsNullOrWhiteSpace(url))
         {
             logger.LogDebug("Alert dropped — TeamsWebhookUrl not configured: {Title}", title);
@@ -55,6 +62,7 @@ public sealed class TeamsWebhookAlertNotifier(
 
         try
         {
+            var http = httpFactory.CreateClient(HttpClientName);
             using var content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json");
             using var response = await http.PostAsync(url, content, ct);
             if (!response.IsSuccessStatusCode)

@@ -121,9 +121,14 @@ builder.Services.Configure<TrainingProject.Api.Observability.AlertOptions>(build
 var teamsWebhook = builder.Configuration["Alerts:TeamsWebhookUrl"];
 if (!string.IsNullOrWhiteSpace(teamsWebhook))
 {
-    builder.Services.AddHttpClient<TrainingProject.Api.Observability.TeamsWebhookAlertNotifier>();
-    builder.Services.AddSingleton<TrainingProject.Api.Observability.IAlertNotifier>(sp =>
-        sp.GetRequiredService<TrainingProject.Api.Observability.TeamsWebhookAlertNotifier>());
+    // Named client (not typed) so the notifier can be a singleton that
+    // resolves a fresh HttpClient per NotifyAsync via IHttpClientFactory.
+    // Typed clients register as transient, which combined with a singleton
+    // facade would pin one HttpMessageHandler for the app's lifetime and
+    // break the factory's handler rotation.
+    builder.Services.AddHttpClient(TrainingProject.Api.Observability.TeamsWebhookAlertNotifier.HttpClientName);
+    builder.Services.AddSingleton<TrainingProject.Api.Observability.IAlertNotifier,
+        TrainingProject.Api.Observability.TeamsWebhookAlertNotifier>();
 }
 else
 {

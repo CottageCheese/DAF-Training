@@ -8,7 +8,15 @@ namespace TrainingProject.Api.Observability;
 public sealed class SyntheticProbeOptions
 {
     public bool Enabled { get; set; }
-    public int IntervalSeconds { get; set; } = 60;
+    // 300s default — Service Bus admin API (TopicExists in MessagingHealthCheck)
+    // is quota-limited to ~100 ops/min/namespace across all admin calls, so a
+    // 60s cadence multiplied across instances can starve legitimate admin ops.
+    // Operators running single-instance can lower this per environment.
+    public int IntervalSeconds { get; set; } = 300;
+    // Opt-in to probe the messaging check; off by default to protect the
+    // SB admin quota in multi-instance deployments. When off, the probe runs
+    // only the DB + Blob + Cache checks.
+    public bool IncludeMessaging { get; set; }
 }
 
 // In-process synthetic probe. Runs the registered readiness health checks on
@@ -69,9 +77,12 @@ public sealed class SyntheticProbe(
     {
         using var scope = services.CreateScope();
         var hcs = scope.ServiceProvider.GetRequiredService<HealthCheckService>();
+        var includeMessaging = options.Value.IncludeMessaging;
 
         var start = Stopwatch.GetTimestamp();
-        var report = await hcs.CheckHealthAsync(r => r.Tags.Contains("ready"), ct);
+        var report = await hcs.CheckHealthAsync(
+            r => r.Tags.Contains("ready") && (includeMessaging || !r.Tags.Contains("messaging")),
+            ct);
         var elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
 
         ProbeResults.Add(1, new KeyValuePair<string, object?>("outcome", report.Status.ToString()));

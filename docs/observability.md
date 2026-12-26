@@ -111,13 +111,16 @@ Config section `Observability:SyntheticProbe`:
   "Observability": {
     "SyntheticProbe": {
       "Enabled": true,
-      "IntervalSeconds": 60
+      "IntervalSeconds": 300,
+      "IncludeMessaging": false
     }
   }
 }
 ```
 
-**Disabled by default.** Opt in per environment. Interval is clamped to a 5s floor. First tick fires 10s after host start so cold-start work (migrations, seed) can settle. Because the probe runs on every instance regardless of external traffic, a silent Service Bus / Blob regression surfaces as a time-series dip before a real user hits a 503 — complementary to external uptime probes, not a replacement.
+**Disabled by default.** Opt in per environment. Default interval is 300s — the messaging readiness check hits the Service Bus admin API (quota ~100 ops/min/namespace across all admin operations), so a 60s cadence multiplied across N instances can starve legitimate admin ops. `IncludeMessaging` is off by default for the same reason; flip it on only in single-instance environments or when you've confirmed the quota budget. Interval is clamped to a 5s floor. First tick fires 10s after host start so cold-start work (migrations, seed) can settle.
+
+Because the probe runs on every instance regardless of external traffic, a silent Blob / cache regression surfaces as a time-series dip before a real user hits a 503 — complementary to external uptime probes, not a replacement.
 
 ## Exporters
 
