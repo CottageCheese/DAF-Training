@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <Sdk Name="Aspire.AppHost.Sdk" Version="17.0.2" />
+  <PropertyGroup>
+    <!-- Required for the AppHost (Microsoft.NET.Sdk base, no longer the Aspire.AppHost.Sdk shim). -->
+    <IsAspireHost>true</IsAspireHost>
+  </PropertyGroup>
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
