@@ -9,7 +9,7 @@ import { LoginRequest } from '../../../core/models/auth.models';
   selector: 'app-login',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .auth-shell {
       min-height: calc(100dvh - 120px);

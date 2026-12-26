@@ -3,7 +3,7 @@ import { Component, computed, input, ChangeDetectionStrategy } from '@angular/co
 @Component({
   selector: 'app-grade-badge',
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .g-pill {
       display: inline-block;

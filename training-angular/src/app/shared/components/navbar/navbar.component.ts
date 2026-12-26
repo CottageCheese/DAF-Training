@@ -7,7 +7,7 @@ import { HealthService } from '../../../core/health.service';
   selector: 'app-navbar',
   standalone: true,
   imports: [RouterLink, RouterLinkActive],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="topbar" role="banner">
       <a class="brand" routerLink="/" aria-label="DAF Training home">

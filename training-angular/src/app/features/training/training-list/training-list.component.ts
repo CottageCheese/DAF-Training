@@ -7,7 +7,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
   selector: 'app-training-list',
   standalone: true,
   imports: [LoadingSpinnerComponent],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .page-head h1 {
       background: linear-gradient(135deg, var(--violet), var(--cyan));

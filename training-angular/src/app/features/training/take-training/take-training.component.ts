@@ -8,7 +8,7 @@ import { LoadingSpinnerComponent } from "../../../shared/components/loading-spin
   selector: "app-take-training",
   standalone: true,
   imports: [LoadingSpinnerComponent],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .take-wrap { max-width: 760px; margin: 0 auto; padding: var(--s-6) var(--s-4) var(--s-8); }
     .q-card {
@@ -229,6 +229,18 @@ export class TakeTrainingComponent implements OnInit {
 
   ngOnInit(): void {
     const trainingId = Number(this.route.snapshot.paramMap.get("trainingId"));
+
+    // Reuse an already-started attempt if the user navigates back into the
+    // same training (e.g. browser back from the result page, or a refresh).
+    // Without this check every re-entry POSTs /start again, which allocates
+    // a fresh AttemptId server-side and discards the user's in-progress
+    // answers. Mirrors the pattern in TrainingResultComponent.ngOnInit.
+    const existing = this.trainingService.activeTraining();
+    if (existing && existing.trainingId === trainingId) {
+      this.loading.set(false);
+      return;
+    }
+
     this.trainingService.startTraining(trainingId).subscribe({
       next: () => this.loading.set(false),
       error: () => this.router.navigate(["/trainings"]),

@@ -15,7 +15,7 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
   selector: 'app-register',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .auth-shell {
       min-height: calc(100dvh - 120px);

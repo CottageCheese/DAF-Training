@@ -10,7 +10,7 @@ type Filter = 'all' | 'passed' | 'failed';
   selector: 'app-history',
   standalone: true,
   imports: [LoadingSpinnerComponent, RouterLink, DatePipe],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .hist-hero { text-align: center; padding: var(--s-6) 0 var(--s-5); }
     .hist-hero .eyebrow {

@@ -8,7 +8,7 @@ import { LoadingSpinnerComponent } from "../../../shared/components/loading-spin
   selector: "app-training-result",
   standalone: true,
   imports: [LoadingSpinnerComponent, RouterLink],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .result-wrap { max-width: 860px; margin: 0 auto; padding: var(--s-6) var(--s-4) var(--s-8); }
     .result-hero {

@@ -4,12 +4,27 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { TokenStorageService } from '../auth/token-storage.service';
 
+function isAuthEndpoint(url: string): boolean {
+  // Resolve against the current origin so relative URLs (e.g. '/api/auth/login')
+  // parse correctly without throwing. Absolute URLs keep their original origin.
+  try {
+    const parsed = new URL(url, window.location.origin);
+    return parsed.pathname.startsWith('/api/auth/');
+  } catch {
+    return false;
+  }
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const tokenStorage = inject(TokenStorageService);
   const authService = inject(AuthService);
 
-  // Never intercept auth endpoints — avoid infinite refresh loops
-  if (req.url.includes('/api/auth/')) {
+  // Never intercept auth endpoints — avoid infinite refresh loops. Match on
+  // the parsed pathname rather than `includes('/api/auth/')` so an unrelated
+  // host with that substring in its URL (e.g. a misconfigured redirect or a
+  // query string containing the path) can't trick the interceptor into
+  // skipping its bearer-token / refresh logic.
+  if (isAuthEndpoint(req.url)) {
     return next(req);
   }
 

@@ -33,14 +33,19 @@ describe('TakeTrainingComponent', () => {
   let fixture: ComponentFixture<TakeTrainingComponent>;
   let mockTrainingService: jasmine.SpyObj<TrainingService>;
   let mockRouter: jasmine.SpyObj<Router>;
+  let activeTrainingSig: ReturnType<typeof signal<TakeTrainingViewModel | null>>;
 
   beforeEach(async () => {
+    activeTrainingSig = signal<TakeTrainingViewModel | null>(null);
     mockTrainingService = jasmine.createSpyObj('TrainingService', ['startTraining', 'submitTraining'], {
-      activeTraining: signal(mockTraining),
+      activeTraining: activeTrainingSig,
       loading: signal(false),
       trainingResult: signal(null)
     });
-    mockTrainingService.startTraining.and.returnValue(of(mockTraining));
+    mockTrainingService.startTraining.and.callFake(() => {
+      activeTrainingSig.set(mockTraining);
+      return of(mockTraining);
+    });
     mockRouter = jasmine.createSpyObj('Router', ['navigate']);
 
     await TestBed.configureTestingModule({
@@ -62,6 +67,13 @@ describe('TakeTrainingComponent', () => {
 
   it('should call startTraining on init', () => {
     expect(mockTrainingService.startTraining).toHaveBeenCalledWith(42);
+  });
+
+  it('reuses existing active training when id matches route (no re-start)', () => {
+    mockTrainingService.startTraining.calls.reset();
+    activeTrainingSig.set(mockTraining);
+    component.ngOnInit();
+    expect(mockTrainingService.startTraining).not.toHaveBeenCalled();
   });
 
   it('should start at question index 0', () => {
@@ -115,6 +127,7 @@ describe('TakeTrainingComponent', () => {
   });
 
   it('should navigate away on startTraining error', async () => {
+    activeTrainingSig.set(null);
     mockTrainingService.startTraining.and.returnValue(throwError(() => new Error('Not found')));
     component.ngOnInit();
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/trainings']);

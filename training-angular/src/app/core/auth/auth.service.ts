@@ -86,7 +86,7 @@ export class AuthService {
 
   private decodeUser(token: string): AuthUser | null {
     try {
-      const payload = JSON.parse(atob(token.split('.')[1])) as JwtPayload;
+      const payload = JSON.parse(decodeBase64UrlJson(token.split('.')[1])) as JwtPayload;
       return {
         email: payload.email ?? payload.sub,
         displayName: payload.display_name ?? payload.email ?? 'User'
@@ -95,4 +95,14 @@ export class AuthService {
       return null;
     }
   }
+}
+
+// JWT payloads are base64url-encoded (RFC 7515): '-' and '_' replace '+' and
+// '/', and trailing '=' padding is dropped. atob() rejects those, so convert
+// to standard base64 first — otherwise any payload with a '-' or '_' silently
+// returns null and the user sees no displayName.
+function decodeBase64UrlJson(segment: string): string {
+  const b64 = segment.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  return atob(padded);
 }
