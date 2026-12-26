@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -26,11 +27,20 @@ public sealed class MailKitSmtpEmailSender : IEmailSender
         message.To.Add(new MailboxAddress(toName, toEmail));
         message.Subject = $"Your certificate for \"{trainingTitle}\"";
 
+        // toName is user-supplied DisplayName and trainingTitle is admin-
+        // supplied; neither is sanitised upstream. Encode all three fields
+        // as HTML text, and the URI as an attribute value, so a crafted
+        // display name or title cannot inject markup (fake links, broken
+        // layout) into the rendered email body.
+        var nameHtml = HtmlEncoder.Default.Encode(toName);
+        var titleHtml = HtmlEncoder.Default.Encode(trainingTitle);
+        var hrefHtml = HtmlEncoder.Default.Encode(certificateUri.AbsoluteUri);
+
         var html = $"""
-        <p>Hi {toName},</p>
-        <p>Congratulations — you passed <strong>{trainingTitle}</strong>.</p>
+        <p>Hi {nameHtml},</p>
+        <p>Congratulations — you passed <strong>{titleHtml}</strong>.</p>
         <p>Download your certificate here (link valid for 7 days):</p>
-        <p><a href="{certificateUri}">Download PDF certificate</a></p>
+        <p><a href="{hrefHtml}">Download PDF certificate</a></p>
         <p>— DAF Training</p>
         """;
 
