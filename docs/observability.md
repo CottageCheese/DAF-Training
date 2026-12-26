@@ -133,6 +133,15 @@ Both exporters are **gated on config**; with neither set, OTEL buffers in-proces
 
 When **both** are configured, every signal double-exports. That's intentional for Aspire-in-Azure scenarios (Aspire dashboard via OTLP + App Insights for prod) but burns ingestion cost in local dev — check your config before leaving both on.
 
+### Local dev traces (Tempo + Grafana via Aspire)
+
+Running `TrainingProject.AppHost` boots a Tempo trace store and Grafana UI alongside the stack. The AppHost injects `OTEL_EXPORTER_OTLP_ENDPOINT` into api/web/admin so every request span lands in Tempo without any local config.
+
+- **Config files**: `TrainingProject.AppHost/observability/tempo.yaml` (OTLP receivers, 1h retention), `grafana-datasources.yaml` (pre-provisioned Tempo datasource).
+- **Grafana**: anonymous Admin, no login form. Open the `grafana` resource from the Aspire dashboard → Explore → `Tempo` → query by TraceID or search by service.
+- **Retention**: 1h block retention + local filesystem backend — ephemeral, resets on container restart. This is a debugging aid, not a durable store.
+- **Prod unchanged**: Tempo/Grafana only run under AppHost. Direct `dotnet run` on api/web/admin leaves `OTEL_EXPORTER_OTLP_ENDPOINT` unset and exporters stay off, same as before.
+
 ## Health endpoints
 
 The API exposes three distinct health surfaces so orchestrators can probe liveness and readiness independently:

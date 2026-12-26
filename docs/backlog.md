@@ -24,9 +24,8 @@ Deferred work with rationale. Updated 2026-12-26.
 - Candidate for the Service Bus + Blob + SMTP integration points to decouple from Azure SDK.
 - Risk: large; conflicts with Aspire orchestration already in place. Low priority.
 
-### OpenTelemetry trace export to Tempo/Jaeger
-- Serilog + metrics already in `ServiceDefaults`. Traces currently exported to OTLP endpoint but no persistent backend wired in dev.
-- Scope: AppHost Tempo container + Grafana dashboard.
+### OpenTelemetry trace export to Tempo/Jaeger — shipped 2026-12-26
+- AppHost now boots `grafana/tempo:2.6.1` + `grafana/grafana:11.3.0`. api/web/admin get `OTEL_EXPORTER_OTLP_ENDPOINT` pointed at Tempo's OTLP gRPC receiver. Grafana datasource pre-provisioned via `observability/grafana-datasources.yaml`, anonymous Admin, no login form. See `docs/observability.md#local-dev-traces-tempo--grafana-via-aspire`.
 
 ### `dotnet user-jwts` for local dev
 - Replace hand-rolled JWT seeding for Postman/manual local hits.
