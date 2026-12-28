@@ -36,7 +36,7 @@
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.77.0",
     "angular-eslint": "^22.9.0",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "~5.13.0",
     "karma": "~6.4.0",
