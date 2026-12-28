@@ -54,7 +54,7 @@
     <PackageVersion Include="Serilog.Exceptions" Version="8.4.0" />
 
     <!-- Third-party -->
-    <PackageVersion Include="MailKit" Version="5.1.1" />
+    <PackageVersion Include="MailKit" Version="5.2.0" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
 
